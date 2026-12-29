@@ -241,6 +241,10 @@ input[type=file]:focus-visible + label, .field:has(input[type=file]:focus-visibl
 .meanings div { display: grid; grid-template-columns: 22px 92px minmax(0, 1fr); align-items: start; gap: 10px }
 .meanings dt { font-weight: 600 }
 .meanings dd { color: var(--soft) }
+.about { display: grid; gap: 8px }
+.about h2 { margin-bottom: 2px }
+.about p { max-width: 60ch; color: var(--soft) }
+.about a { color: var(--ink) }
 .home footer { display: grid; gap: 4px; color: var(--soft); font-size: .875rem }
 
 /* ---------- Review screen ---------- */
@@ -248,6 +252,7 @@ input[type=file]:focus-visible + label, .field:has(input[type=file]:focus-visibl
 .review { display: flex; flex-direction: column; height: 100% }
 .review > header { display: flex; align-items: center; gap: 12px; padding: 12px 20px }
 .review .back { flex: none; padding: 6px 14px 6px 8px }
+.share { flex: none; margin-left: auto; padding: 6px 14px }
 .opening { display: -webkit-box; overflow: hidden; font-weight: 600; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
 .opening span { color: var(--soft); font-weight: 400 }
 /* Tall enough for most comments, so that the graph below stays put while stepping through. */

@@ -10,6 +10,7 @@ import { fenAt, playLine, recentMoves } from '../pgn.js';
 import { findOpening, loadBook, lookUp } from '../openings.js';
 import { gameRating, rateMove, RATINGS, reviewGame } from '../report.js';
 import { barShare, eloOf, formatScore, scoreOf } from '../score.js';
+import { shareHash } from '../share.js';
 import { other } from '../tactics.js';
 import { relistReview, saveReview } from '../store.js';
 import { badge } from './badges.js';
@@ -161,7 +162,8 @@ export class Review {
     ui.engine.addEventListener('pointerdown', () => { ui.pressed = true; });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) ui.engine.addEventListener(type, () => { ui.pressed = false; });
     this.#sheet.replaceChildren(el('div', { class: 'review' },
-      el('header', {}, el('a', { class: 'button quiet back', href: '#' }, icon('back'), 'New game'), ui.opening),
+      el('header', {}, el('a', { class: 'button quiet back', href: '#' }, icon('back'), 'New game'), ui.opening,
+        button('Share', (e) => this.#share(e.currentTarget), { class: 'quiet share', title: 'Get a link that opens this review' })),
       ui.coach, ui.graph.node, ui.tabs,
       el('div', { class: 'panels' }, ui.report, ui.moves, ui.engine),
       el('div', { class: 'controls' },
@@ -171,6 +173,26 @@ export class Review {
         button(icon('last'), () => this.#go(game.plies.length), { class: 'far', 'aria-label': 'End of the game' }),
         ui.best, ui.moment)));
     ui.graph.update({ total: game.plies.length, describe: (ply) => this.#describe(ply) });
+  }
+
+  /** Hands over a link to this review: through the phone's own share menu, or by copying it. */
+  async #share(control) {
+    const { game } = this.#s;
+    const url = location.origin + location.pathname + shareHash(this.#s);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        return await navigator.share({ title: `${game.white.name} – ${game.black.name}, reviewed`, url });
+      } catch (error) {
+        if (error.name === 'AbortError') return; // the visitor closed the menu
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      control.textContent = 'Link copied';
+      setTimeout(() => { control.textContent = 'Share'; }, 2000);
+    } catch {
+      prompt('Copy this link:', url);
+    }
   }
 
   #describe(ply) {

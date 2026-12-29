@@ -1,6 +1,7 @@
 import { SAMPLES } from './samples.js';
 import { parsePgn } from './pgn.js';
 import { DEPTHS } from './evaluate.js';
+import { readShareHash } from './share.js';
 import { gameId, loadReview } from './store.js';
 import { startDemo } from './ui/demo.js';
 import { Home } from './ui/home.js';
@@ -29,12 +30,14 @@ const home = new Home(sheet, {
   onOpen: (id) => { location.hash = `#review-${id}`; },
 });
 
-function showHome() {
+/** Shows the import screen, with a `problem` to report if the address led nowhere. */
+function showHome(problem) {
   review.close();
   document.body.dataset.view = 'home';
   document.title = TITLE;
   home.show();
   sheet.scrollTop = 0;
+  if (problem) home.fail(problem);
   stopDemo ??= startDemo(stage, caption, parsePgn(SAMPLES[0].pgn));
 }
 
@@ -74,6 +77,16 @@ function unfinished() {
 
 /** The address decides what is on screen, so Back and reload behave as expected. */
 function route() {
+  try {
+    const shared = readShareHash(location.hash);
+    if (shared) {
+      pending = shared;
+      history.replaceState(null, '', `#review-${gameId(shared.game)}`);
+    }
+  } catch (error) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return showHome(error.message);
+  }
   const id = location.hash.match(/^#review-(\w+)$/)?.[1];
   const pick = pending;
   pending = null;
@@ -83,8 +96,9 @@ function route() {
     history.replaceState({ pgn, players: { white, black }, level, orientation }, '');
     return showReview({ id, ...options });
   }
-  if (id) history.replaceState(null, '', location.pathname + location.search);
-  return showHome();
+  if (!id) return showHome();
+  history.replaceState(null, '', location.pathname + location.search);
+  return showHome('That review is not saved in this browser. To send someone a review, use its Share button.');
 }
 
 addEventListener('hashchange', route);

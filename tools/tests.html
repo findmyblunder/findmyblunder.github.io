@@ -31,6 +31,8 @@ import { parsePgn, playLine, recentMoves, splitPgn } from '../js/pgn.js';
 import { accuracy, gameRating, rateMove, reviewGame } from '../js/report.js';
 import { SAMPLES } from '../js/samples.js';
 import { formatScore, winChance } from '../js/score.js';
+import { readShareHash, shareHash } from '../js/share.js';
+import { gameId } from '../js/store.js';
 import * as t from '../js/tactics.js';
 import { Board } from '../js/ui/board.js';
 import { BOARDS, lookPicker, pieceImage, SETS, setLook } from '../js/ui/look.js';
@@ -79,6 +81,33 @@ describe('Reading PGN', () => {
     const began = performance.now();
     same(sans(`[White "A"]${'\n'.repeat(100_000)}1. e4 e5 ${'{'.repeat(100_000)}`), 'e4 e5');
     ok(performance.now() - began < 1000, 'it took too long');
+  });
+});
+
+describe('Share links', () => {
+  const facts = ({ white, black, result, startFen, ending, headers, plies }) => [white, black, result, startFen, ending, headers.Date, headers.TimeControl, headers.Termination, plies.map((p) => p.lan)];
+  const PGNS = {
+    'the famous games': SAMPLES.map((s) => s.pgn),
+    'names in any script, quotes, clocks and ratings': ['[White "Zoë \\"\\\\ 王 ♞"]\n[Black "<b>x</b>"]\n[WhiteElo "612"]\n[BlackElo "598"]\n[Date "2026.12.01"]\n[TimeControl "60+1"]\n[Termination "x won on time"]\n\n1. e4 {[%clk 0:01:00]} e5 0-1'],
+    'Black to move, promotions and en passant': ['[FEN "4k3/P6p/8/6P1/8/8/8/4K3 b - - 0 30"]\n\n30... h5 31. gxh6 Kd7 32. a8=N Kc6 33. h7 Kb7 34. h8=R Kc6 *'],
+    'a game without names': ['1. e4 e5'],
+  };
+  for (const [name, pgns] of Object.entries(PGNS)) {
+    test(`${name} arrive unchanged`, () => pgns.map(parsePgn).forEach((game) => {
+      const hash = shareHash({ game, level: 'deep', orientation: 'b' });
+      matches(hash, /^#game-[\w-]+[0-9a-z]$/);
+      const back = readShareHash(hash);
+      same(facts(back.game), facts(game));
+      same([back.level, back.orientation, gameId(back.game)], ['deep', 'b', gameId(game)]);
+    }));
+  }
+  test('a link stays short enough to post', () => ok(shareHash({ game: parsePgn(SAMPLES[3].pgn), level: 'standard', orientation: 'w' }).length < 400, 'too long'));
+  test('a link that was cut short or changed is refused', () => {
+    const hash = shareHash({ game: parsePgn(SAMPLES[0].pgn), level: 'standard', orientation: 'w' });
+    for (const bad of [hash.slice(0, -1), hash.slice(0, 40), `${hash.slice(0, 20)}x${hash.slice(21)}`, '#game-', '#game-!!!!!!!!', `${hash}${'A'.repeat(9000)}`]) {
+      matches(errorOf(() => readShareHash(bad)), /^This review link is incomplete or damaged/);
+    }
+    same(readShareHash('#review-abc'), null);
   });
 });
 

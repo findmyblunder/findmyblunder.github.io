@@ -22,6 +22,7 @@ const MEANINGS = {
   blunder: 'Gives away more than 20%, and loses more than a pawn or allows mate.',
   miss: 'Lets an opponent’s mistake or a quick mate go unpunished.',
 };
+const SOURCE = 'https://github.com/Tpitma/postmortem';
 const TABS = { ...Object.fromEntries(Object.entries(SITES).map(([k, v]) => [k, v.label])), pgn: 'PGN' };
 const dateText = (date) => date.toLocaleDateString(undefined, {
   day: 'numeric', month: 'short', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
@@ -64,8 +65,13 @@ export class Home {
         el('h2', {}, 'What the marks mean'),
         el('dl', { class: 'meanings' }, Object.entries(MEANINGS).map(([k, text]) => el('div', {},
           badge(k), el('dt', {}, RATINGS[k].label), el('dd', {}, text))))),
+      el('section', { class: 'about' },
+        el('h2', {}, 'About Postmortem'),
+        el('p', {}, 'Postmortem is free and independent. It is not connected with Chess.com or Lichess, and its ratings and scores will not always match theirs.'),
+        el('p', {}, 'Your games are analysed on your own device, and reviews are kept only in this browser. A username you search for goes only to the site it belongs to. There are no accounts, cookies or trackers. The site is hosted by GitHub, which can see visitors’ IP addresses, as any host can.'),
+        el('p', {}, 'A share link holds the game itself, players’ names included, so anyone you send it to can see them.'),
+        el('p', {}, 'Found a mistake, or missing something? ', link(`${SOURCE}/issues/new`, 'Send feedback on GitHub'), ' (needs a free GitHub account). The ', link(SOURCE, 'source code'), ' is there too.')),
       el('footer', {},
-        el('p', {}, 'Postmortem is independent and not connected with Chess.com or Lichess.'),
         el('p', {}, 'Engine: ', link('https://github.com/nmrugg/stockfish.js', 'Stockfish 19'), ' (GPLv3). Openings: ',
           link('https://github.com/lichess-org/chess-openings', 'lichess-org'), '.')),
     ));
@@ -186,7 +192,7 @@ export class Home {
         if (games.length > 1) this.#pickFrom(games);
         else this.#start(games[0] ?? '', 'w');
       } catch (error) {
-        this.#fail(error.message);
+        this.fail(error.message);
       }
     };
     const form = el('form', {
@@ -251,11 +257,12 @@ export class Home {
       if (players) Object.assign(game, players);
       this.#onReview({ game, level: this.#level, orientation });
     } catch (error) {
-      this.#fail(error.message);
+      this.fail(error.message);
     }
   }
 
-  #fail(message) {
+  /** Says what went wrong, under the form. */
+  fail(message) {
     this.results.replaceChildren(el('p', { class: 'status error', role: 'alert' }, message));
     this.results.scrollIntoView({ block: 'nearest' });
   }

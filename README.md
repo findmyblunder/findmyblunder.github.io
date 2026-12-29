@@ -11,6 +11,7 @@ Chess.com, Lichess or a PGN and you get:
 - a coach that explains each move in words
 - the best move in any position, played out on the board at the press of a button
 - a choice of board colours and piece sets
+- a link that opens the review for someone else
 - a chance to retry your mistakes, or try any other move against the live engine
 
 There is no server. Stockfish runs in the visitor's own browser, so the site is
@@ -36,10 +37,16 @@ build: push a change and it is live within about ten minutes.
 
 To host a copy somewhere else, upload the folder to any host for static files. To
 give it another name, change `index.html` (title and heading), `js/main.js` (page
-title), `js/ui/home.js` (footer), `js/export.js` (the annotator in exported PGNs)
-and `serve.py`. Colours are at the top of `css/style.css`.
+title), `js/ui/home.js` (About section), `js/export.js` (the annotator in exported PGNs)
+and `serve.py`. Link previews need the full address, which is in `index.html`, and
+the picture `preview.png`, which is a 1200 by 630 screenshot of
+`tools/preview.html`. Colours are at the top of `css/style.css`.
 
 ## Privacy and security
+
+A share link holds the game, players' names included, after the `#` in the address.
+Browsers do not send that part to a server, but anyone with the link can read it.
+The review is worked out again on the device that opens it.
 
 Usernames and game links go only to the site they belong to, Chess.com or
 Lichess. Everything else the page needs, fonts included, comes from the site
@@ -106,11 +113,13 @@ js/evaluate.js        runs it over a whole game
 js/report.js          move ratings, accuracy, game rating
 js/coach.js           explanations
 js/tactics.js         forks, pins, sacrifices and other board facts
+js/share.js           links that hold a whole game
 js/sources.js         Chess.com and Lichess import
 js/ui/                board, its colours and pieces, graph, import screen,
                       review screen
 data/openings.json    opening names and book moves, made by tools/build-openings.html
 tools/tests.html      tests: run serve.py, then open /tools/tests.html
+preview.png           the picture shown with links to the site, from tools/preview.html
 pieces/               the four sets of chess pieces
 fonts/                the two fonts, as Google Fonts serves them
 lib/                  Stockfish and chess.js, unmodified

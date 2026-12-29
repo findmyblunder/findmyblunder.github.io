@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Link preview picture</title>
+<!-- The source of preview.png. Open it through a web server in a window of 1200 by 630 and take a screenshot. -->
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  :root { color-scheme: light }
+  body { display: grid; grid-template-columns: 550px 1fr; align-items: center; gap: 56px; width: 1200px; height: 630px; padding: 40px 52px 40px 40px; overflow: hidden; background: #1d4b4e; color: #eef6f2 }
+  #board { width: 550px }
+  .name { display: flex; align-items: center; gap: 12px; font: 600 34px var(--display) }
+  .name img { width: 52px }
+  h1 { margin: 26px 0 20px; font-size: 78px; line-height: 1 }
+  p { color: #cfe3df; font-size: 30px; line-height: 1.35 }
+</style>
+<div id="board"></div>
+<div>
+  <div class="name"><img src="../pieces/classic/wN.svg" alt="">Postmortem</div>
+  <h1>Free chess game review</h1>
+  <p>Every move rated, every mistake explained. No account, no daily limit.</p>
+</div>
+<script type="module">
+import { parsePgn } from '../js/pgn.js';
+import { SAMPLES } from '../js/samples.js';
+import { Board } from '../js/ui/board.js';
+
+const move = parsePgn(SAMPLES[0].pgn).plies[30]; // Morphy's queen sacrifice
+new Board(document.getElementById('board')).show({ fen: move.after, lastMove: move, rating: 'brilliant' });
+</script>
+</html>
