@@ -55,7 +55,7 @@ function choices(title, name, options, sample) {
 /** The button that opens the choices, and the panel they are in. */
 export function lookPicker() {
   const panel = el('div', { class: 'look', id: 'look', role: 'group', 'aria-label': 'Board and pieces', hidden: true });
-  const button = el('button', { type: 'button', class: 'look-button', 'aria-label': 'Board and pieces', 'aria-expanded': 'false', 'aria-controls': 'look' }, icon('look'));
+  const button = el('button', { type: 'button', class: 'look-button', 'aria-label': 'Board and pieces', title: 'Board and pieces', 'aria-expanded': 'false', 'aria-controls': 'look' }, icon('look'));
 
   const outside = (e) => { if (!panel.contains(e.target) && !button.contains(e.target)) toggle(false); };
   const toggle = (open) => {

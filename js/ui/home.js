@@ -1,11 +1,12 @@
 // The import screen: find a game by username, paste a PGN, or pick a classic.
 
 import { counting } from '../count.js';
+import { prepareEngine } from '../engine.js';
 import { DEPTHS } from '../evaluate.js';
 import { parsePgn, readHeaders, splitPgn } from '../pgn.js';
 import { SAMPLES } from '../samples.js';
 import { RATINGS } from '../report.js';
-import { resolvePasted, SITES } from '../sources.js';
+import { readName, resolvePasted, SITES } from '../sources.js';
 import { deleteReview, listReviews } from '../store.js';
 import { badge } from './badges.js';
 import { el, storage } from './dom.js';
@@ -31,10 +32,14 @@ const dateText = (date) => date.toLocaleDateString(undefined, {
 
 export class Home {
   #sheet;
+  #intro; // the headline, which index.html holds so that it is there at once
   #onReview;
   #onOpen;
   #tab = storage.get('postmortem.tab', 'chesscom');
-  #level = storage.get('postmortem.level', 'standard');
+  // Quick comes just as close to Chess.com, and phones need several times as long as computers.
+  #level = storage.get('postmortem.level', matchMedia('(pointer: coarse)').matches ? 'quick' : 'standard');
+  #page = null; // kept between visits, so that a list of games is still there after a review
+  #redrawSaved = null;
   #request = 0; // ignores answers to searches that have been replaced
 
   /**
@@ -43,6 +48,7 @@ export class Home {
    */
   constructor(sheet, { onReview, onOpen }) {
     this.#sheet = sheet;
+    this.#intro = [...sheet.querySelectorAll('h1, .lead')];
     this.#onReview = onReview;
     this.#onOpen = onOpen;
     if (!TABS[this.#tab]) this.#tab = 'chesscom';
@@ -50,12 +56,16 @@ export class Home {
   }
 
   show() {
+    if (this.#page) {
+      this.#redrawSaved();
+      this.#problem?.remove();
+      this.#sheet.replaceChildren(this.#page);
+      return;
+    }
     this.source = el('div', { class: 'source' });
     this.results = el('div', { class: 'results', 'aria-live': 'polite' });
-    this.#sheet.replaceChildren(el('div', { class: 'home' },
-      el('h1', {}, 'Free chess game review'),
-      el('p', { class: 'lead' }, 'Stockfish rates every move, scores both players and explains the mistakes. It runs on your own device, so there is no account and no daily limit.'),
-      this.#tabs(), this.source, this.#depths(), this.results,
+    this.#page = el('div', { class: 'home' },
+      this.#intro, this.#tabs(), this.source, this.#depths(), this.results,
       this.#saved(),
       el('section', {},
         el('h2', {}, 'Try a famous game'),
@@ -76,7 +86,8 @@ export class Home {
       el('footer', {},
         el('p', {}, 'Engine: ', link('https://github.com/nmrugg/stockfish.js', 'Stockfish 19'), ' (GPLv3). Openings: ',
           link('https://github.com/lichess-org/chess-openings', 'lichess-org'), '.')),
-    ));
+    );
+    this.#sheet.replaceChildren(this.#page);
     this.#showSource();
   }
 
@@ -134,21 +145,34 @@ export class Home {
     });
     return el('form', { onsubmit: (e) => {
       e.preventDefault();
-      const name = input.value.trim();
-      if (!name) return;
+      const name = readName(input.value);
+      if (!name && input.value.includes('/')) {
+        this.#read(input.value); // it may be the address of a game
+        return;
+      }
+      if (!name) {
+        this.#request++;
+        this.results.replaceChildren();
+        this.fail(`That is not a username. Names on ${SITES[site].label} use only letters, digits, - and _.`);
+        return;
+      }
+      input.value = name;
       storage.set(key, name);
-      this.#listGames(SITES[site].feed(name), name);
+      prepareEngine(); // while they choose a game
+      this.#listGames(SITES[site], name);
     } },
       el('label', { for: 'username' }, `${SITES[site].label} username`),
       el('div', { class: 'field' }, input, el('button', { class: 'primary' }, 'Find games')));
   }
 
-  async #listGames(feed, name) {
+  async #listGames(site, name) {
     const request = ++this.#request;
+    const feed = site.feed(name);
     const rows = el('ul', { class: 'rows games' });
     const status = el('p', { class: 'status' }, 'Looking for games…');
     const more = el('button', { type: 'button', class: 'quiet', hidden: true, onclick: () => load() }, 'Show older games');
-    this.results.replaceChildren(el('h2', {}, `Games by ${name}`), rows, status, more);
+    const note = site.note && el('p', { class: 'status', hidden: true }, site.note);
+    this.results.replaceChildren(...[el('h2', {}, `Games by ${name}`), note, rows, status, more].filter(Boolean));
     const load = async () => {
       more.hidden = true;
       status.textContent = 'Looking for games…';
@@ -157,6 +181,7 @@ export class Home {
         const page = await feed.next();
         if (request !== this.#request) return;
         rows.append(...page.games.map((g) => this.#gameRow(g, name)));
+        if (note) note.hidden = !rows.childElementCount;
         status.textContent = rows.childElementCount ? '' : `No standard chess games found for ${name}.`;
         more.hidden = !page.more;
       } catch (error) {
@@ -184,30 +209,20 @@ export class Home {
   #pgnForm() {
     const input = el('textarea', { id: 'pgn', name: 'pgn', rows: '6', required: true, spellcheck: 'false', placeholder: '1. e4 e5 2. Nf3 Nc6 3. Bb5 …' });
     const file = el('input', { type: 'file', id: 'pgn-file', accept: '.pgn,.txt,text/plain,application/x-chess-pgn', class: 'visually-hidden', onchange: async () => {
-      if (file.files[0]) await use(await file.files[0].text());
+      if (file.files[0]) await this.#read(await file.files[0].text());
       file.value = '';
     } });
-    const use = async (text) => {
-      this.results.replaceChildren();
-      try {
-        const games = splitPgn(await resolvePasted(text));
-        if (games.length > 1) this.#pickFrom(games);
-        else this.#start(games[0] ?? '', 'w');
-      } catch (error) {
-        this.fail(error.message);
-      }
-    };
     const form = el('form', {
       onsubmit: (e) => {
         e.preventDefault();
-        use(input.value);
+        this.#read(input.value);
       },
       ondragover: (e) => e.preventDefault(),
       ondrop: async (e) => {
         const dropped = e.dataTransfer.files[0];
         if (!dropped) return;
         e.preventDefault();
-        await use(await dropped.text());
+        await this.#read(await dropped.text());
       },
     },
       el('label', { for: 'pgn' }, 'Paste a PGN or a Lichess link'), input,
@@ -215,6 +230,24 @@ export class Home {
         el('button', { class: 'primary' }, 'Review game'),
         el('label', { class: 'button quiet', for: 'pgn-file' }, 'Open a file'), file));
     return form;
+  }
+
+  /** Opens the game in this text, which may also be a link to one, or lists the games if there are several. */
+  async #read(text) {
+    const request = ++this.#request;
+    this.results.replaceChildren(el('p', { class: 'status' }, 'Opening the game…'));
+    let games = [];
+    let problem = null;
+    try {
+      games = splitPgn(await resolvePasted(text));
+    } catch (error) {
+      problem = error.message;
+    }
+    if (request !== this.#request) return;
+    this.results.replaceChildren();
+    if (problem) this.fail(problem);
+    else if (games.length > 1) this.#pickFrom(games);
+    else this.#start(games[0] ?? '', 'w');
   }
 
   #pickFrom(games) {
@@ -248,6 +281,7 @@ export class Home {
           } }, '×')))));
     };
     draw();
+    this.#redrawSaved = draw;
     return section;
   }
 
@@ -263,10 +297,14 @@ export class Home {
     }
   }
 
-  /** Says what went wrong, under the form. */
+  #problem = null;
+
+  /** Says what went wrong, under the form and above any list of games. */
   fail(message) {
-    this.results.replaceChildren(el('p', { class: 'status error', role: 'alert' }, message));
-    this.results.scrollIntoView({ block: 'nearest' });
+    this.#problem?.remove();
+    this.#problem = el('p', { class: 'status error', role: 'alert' }, message);
+    this.results.prepend(this.#problem);
+    this.#problem.scrollIntoView({ block: 'nearest' });
   }
 }
 

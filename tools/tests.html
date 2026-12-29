@@ -33,6 +33,7 @@ import { accuracy, gameRating, rateMove, reviewGame } from '../js/report.js';
 import { SAMPLES } from '../js/samples.js';
 import { formatScore, winChance } from '../js/score.js';
 import { readShareHash, shareHash } from '../js/share.js';
+import { readName } from '../js/sources.js';
 import { gameId } from '../js/store.js';
 import * as t from '../js/tactics.js';
 import { Board } from '../js/ui/board.js';
@@ -110,6 +111,14 @@ describe('Share links', () => {
     }
     same(readShareHash('#review-abc'), null);
   });
+});
+
+describe('Finding games', () => {
+  test('a name can be typed in several ways', () => same(
+    ['MagnusCarlsen', ' @magnus ', 'https://www.chess.com/member/hikaru', 'chess.com/de/member/hikaru/', 'https://lichess.org/@/DrNykterstein/perf/blitz', 'chess.com/member/a_b-c?ref=1'].map(readName),
+    ['MagnusCarlsen', 'magnus', 'hikaru', 'hikaru', 'DrNykterstein', 'a_b-c']));
+  test('what cannot be a name is noticed', () => same(
+    ['', '@', 'Magnus Carlsen', 'https://lichess.org/abcdefgh', 'chess.com/game/live/123', 'Zoë', '../games'].map(readName), Array(7).fill(null)));
 });
 
 describe('Visitor count', () => {
@@ -348,6 +357,38 @@ describe('Engine', () => {
       window.Worker = Worker;
     }
   });
+  /** Runs six short searches with workers that each break as `fate(n)` says for the n-th: at a command that starts with it, or never. */
+  const withFailures = async (fate) => {
+    const { Worker } = window;
+    let made = 0;
+    window.Worker = class extends Worker {
+      fate = fate(++made);
+      postMessage(command) {
+        if (this.fate && command.startsWith(this.fate)) setTimeout(() => this.onerror({}));
+        else super.postMessage(command);
+      }
+    };
+    const pool = new EnginePool();
+    try {
+      const fens = parsePgn(SAMPLES[2].pgn).plies.slice(10, 16).map((p) => p.after);
+      let told = 0;
+      const results = await pool.searchAll(fens.map(position), { nodes: 20_000, onResult: () => { told++; } });
+      return [told, ...results.map((r, i) => playLine(fens[i], r.lines[0].pv.slice(0, 1)).length)];
+    } finally {
+      pool.quit();
+      window.Worker = Worker;
+    }
+  };
+  test('a review goes on when some of the engines fail', async () => {
+    for (const [first, others] of [['go', null], ['uci', null], [null, 'go'], [null, 'uci']]) {
+      same(await withFailures((n) => (n === 1 ? first : others)), [6, 1, 1, 1, 1, 1, 1]);
+    }
+  });
+  test('a review stops when every engine fails', async () => {
+    for (const step of ['uci', 'go']) {
+      same(await withFailures(() => step).catch((error) => error.message), 'The chess engine stopped unexpectedly.');
+    }
+  });
   test('leaving stops the engines at once', async () => {
     const control = new AbortController();
     const running = new EnginePool(control.signal).searchAll(Array(20).fill(position(START)), { nodes: 50_000_000 });
@@ -402,6 +443,30 @@ describe('Board', () => {
     press('g5');
     press('e7');
     same(played, []);
+  });
+});
+
+describe('Players', () => {
+  test('names, ratings, clocks and captured pieces fit, however narrow the board', async () => {
+    document.querySelector('link[media]').media = 'all';
+    const root = document.createElement('div');
+    document.getElementById('board').replaceChildren(root);
+    const stage = new Stage(root);
+    const player = { name: 'A_name_of_twenty_five_let', rating: 2850, clock: 5025 };
+    // Every pawn and piece of Black's is gone but the king, and most of White's.
+    stage.show({ fen: '4k3/8/8/8/8/8/8/Q3K3 w - - 0 60', players: { w: player, b: player }, score: { cp: 900 } });
+    await Promise.all([...root.querySelectorAll('.taken img')].map((image) => image.decode()));
+    for (const width of [560, 420, 320, 250]) {
+      root.style.width = `${width}px`;
+      for (const row of root.querySelectorAll('.player')) {
+        const box = (selector) => row.querySelector(selector).getBoundingClientRect();
+        const [edge, name, rating, taken, clock] = [row.getBoundingClientRect(), ...['.name', '.rating', '.taken', '.clock'].map(box)];
+        ok(name.width >= 60, `at ${width} the name has ${name.width}`);
+        ok(name.right <= rating.left && rating.right <= clock.left && taken.right <= clock.left && clock.right <= edge.right + 0.5, `at ${width} something overlaps across`);
+        ok(taken.left >= rating.right || taken.top >= name.bottom - 1, `at ${width} the pieces cover the name`);
+        ok(name.top >= edge.top && taken.bottom <= edge.bottom, `at ${width} the row is too low`);
+      }
+    }
   });
 });
 

@@ -36,7 +36,7 @@ GitHub Pages serves the site straight from the `main` branch. There is nothing t
 build: push a change and it is live within about ten minutes.
 
 To host a copy somewhere else, upload the folder to any host for static files. To
-give it another name, change `index.html` (title and heading), `js/main.js` (page
+give it another name, change `index.html` and `404.html` (title and heading), `js/main.js` (page
 title), `js/ui/home.js` (About section), `js/export.js` (the annotator in exported PGNs)
 and `serve.py`. Link previews need the full address, which is in `index.html`, and
 the picture `preview.png`, which is a 1200 by 630 screenshot of
@@ -112,6 +112,7 @@ is shown.
 
 ```
 index.html            the page
+404.html              shown by GitHub Pages for addresses that do not exist
 css/style.css         all styling, light and dark
 js/main.js            decides which screen to show
 js/engine.js          talks to Stockfish
@@ -127,6 +128,7 @@ js/ui/                board, its colours and pieces, graph, import screen,
 data/openings.json    opening names and book moves, made by tools/build-openings.html
 tools/tests.html      tests: run serve.py, then open /tools/tests.html
 preview.png           the picture shown with links to the site, from tools/preview.html
+icon.svg              the site's icon; icon-96.png and apple-touch-icon.png are pictures of it
 pieces/               the four sets of chess pieces
 fonts/                the two fonts, as Google Fonts serves them
 lib/                  Stockfish and chess.js, unmodified
@@ -140,7 +142,7 @@ lib/                  Stockfish and chess.js, unmodified
 | [chess.js 1.4](https://github.com/jhlywa/chess.js) | Jeff Hlywa | BSD 2-Clause (`lib/chessjs/LICENSE`) |
 | [Chess openings](https://github.com/lichess-org/chess-openings) | Lichess contributors | CC0 |
 | Rounded pieces, recoloured | [RhosGFX](https://rhosgfx.itch.io/) | CC0 |
-| Classic and Wood pieces, drawn for this site | after Merida by Armando Hernandez Marroquin | GPLv2 or later, [as Lichess lists Merida](https://github.com/lichess-org/lila/blob/master/COPYING.md) |
+| Classic and Wood pieces and the icon, drawn for this site | after Merida by Armando Hernandez Marroquin | GPLv2 or later, [as Lichess lists Merida](https://github.com/lichess-org/lila/blob/master/COPYING.md) |
 | [Figtree](https://github.com/erikdkennedy/figtree) | The Figtree Project Authors | OFL 1.1 (`fonts/Figtree-OFL.txt`) |
 | [Gabarito](https://github.com/naipefoundry/gabarito) | The Gabarito Project Authors | OFL 1.1 (`fonts/Gabarito-OFL.txt`) |
 

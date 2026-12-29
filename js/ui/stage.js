@@ -34,7 +34,7 @@ export class Stage {
     const surface = el('div', {});
     this.board = new Board(surface, { onMove });
     root.append(this.strips.top, el('div', { class: 'board-row' }, this.bar, surface), this.strips.bottom,
-      el('button', { type: 'button', class: 'flip', 'aria-label': 'Flip the board', onclick: onFlip }, icon('flip')), ...lookPicker());
+      el('button', { type: 'button', class: 'flip', 'aria-label': 'Flip the board', title: 'Flip the board (F)', onclick: onFlip }, icon('flip')), ...lookPicker());
   }
 
   /** On small screens the board scrolls away with the page. This brings it back. */
@@ -61,11 +61,11 @@ export class Stage {
       this.strips[place].classList.toggle('to-move', turn === color);
       this.strips[place].replaceChildren(
         el('span', { class: `side ${color}`, 'aria-hidden': 'true' }),
-        el('span', { class: 'name' }, name),
-        rating ? el('span', { class: 'rating' }, String(rating)) : '',
-        el('span', { class: 'taken', 'aria-hidden': 'true' },
-          taken.map((k, i) => pieceImage(`${other(color)}${k.toUpperCase()}`, { class: `${other(color)}${i && taken[i - 1] !== k ? ' gap' : ''}` })),
-          lead > 0 && el('b', {}, `+${lead}`)),
+        el('div', { class: 'who' },
+          el('div', {}, el('span', { class: 'name' }, name), rating ? el('span', { class: 'rating' }, String(rating)) : ''),
+          el('span', { class: 'taken', 'aria-hidden': 'true' },
+            taken.map((k, i) => el('i', { class: i && taken[i - 1] !== k ? 'gap' : null }, pieceImage(`${other(color)}${k.toUpperCase()}`, { class: other(color) }))),
+            lead > 0 && el('b', {}, `+${lead}`))),
         clock != null ? el('span', { class: 'clock' }, clockText(clock)) : '');
     }
 

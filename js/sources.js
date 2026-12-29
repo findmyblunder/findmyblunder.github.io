@@ -6,7 +6,7 @@ const LICHESS = 'https://lichess.org';
 const PAGE = 20;
 
 export const SITES = {
-  chesscom: { label: 'Chess.com', feed: chesscomFeed },
+  chesscom: { label: 'Chess.com', feed: chesscomFeed, note: 'Chess.com can take a while to list a game that has just ended. Its PGN works straight away.' },
   lichess: { label: 'Lichess', feed: lichessFeed },
 };
 
@@ -21,6 +21,14 @@ async function request(url, options, site) {
   if (response.status === 429) throw new Error(`${site} is limiting requests right now. Wait a minute and try again.`);
   if (!response.ok) throw new Error(`${site} answered with an error (${response.status}). Try again shortly.`);
   return response;
+}
+
+/** The player's name in what was typed, which may be a name, @name or the address of a profile. Null if it cannot be one. */
+export function readName(text) {
+  const name = text.trim()
+    .replace(/^(?:https?:\/\/)?(?:www\.)?(?:chess\.com\/(?:[a-z-]+\/)?member|lichess\.org\/@)\//i, '')
+    .replace(/^@/, '').replace(/[/?#].*$/, '');
+  return /^[\w-]{2,30}$/.test(name) ? name : null;
 }
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);

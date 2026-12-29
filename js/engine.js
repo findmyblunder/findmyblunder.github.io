@@ -6,6 +6,9 @@
 const ENGINE_URL = new URL('../lib/stockfish/stockfish-19-lite-single.js', import.meta.url);
 const WASM_URL = new URL('../lib/stockfish/stockfish-19-lite-single.wasm', import.meta.url);
 
+// The smallest program that uses the vector instructions the engine is built with. Browsers from before 2023 may lack them.
+const VECTORS = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 8, 1, 6, 0, 65, 0, 253, 15, 11);
+
 let fetched = null;
 
 /**
@@ -16,6 +19,7 @@ function fetchEngine() {
   if (!fetched) {
     fetched = (async () => {
       if (typeof WebAssembly !== 'object') throw new Error('The chess engine needs WebAssembly, which is turned off in this browser.');
+      if (!WebAssembly.validate(VECTORS)) throw new Error('This browser is too old to run the chess engine. Update it, or open the site in another one.');
       const response = await fetch(WASM_URL).catch(() => null);
       if (!response?.ok) throw new Error('The chess engine could not be downloaded. Check your connection and try again.');
       await response.arrayBuffer();
@@ -26,6 +30,10 @@ function fetchEngine() {
 }
 
 const NEVER = new Promise(() => {});
+const BOOT_LIMIT = 60_000; // ms; a worker that cannot get enough memory may simply stay silent
+
+/** Downloads the engine ahead of time, for a visitor who looks likely to need it. */
+export const prepareEngine = () => { fetchEngine().catch(() => {}); };
 
 export class Engine {
   #worker = null;
@@ -44,9 +52,14 @@ export class Engine {
     this.#worker = new Worker(ENGINE_URL);
     this.#worker.onmessage = ({ data }) => String(data).split('\n').forEach((line) => this.#read(line));
     this.#worker.onerror = () => this.#waiting?.reject(new Error('The chess engine stopped unexpectedly.'));
-    await this.#ask('uci', (l) => l === 'uciok');
-    this.#send(`setoption name Hash value ${hash}`);
-    await this.#ask('isready', (l) => l === 'readyok');
+    const limit = setTimeout(() => this.#waiting?.reject(new Error('The chess engine did not start. Reload the page, or try another browser.')), BOOT_LIMIT);
+    try {
+      await this.#ask('uci', (l) => l === 'uciok');
+      this.#send(`setoption name Hash value ${hash}`);
+      await this.#ask('isready', (l) => l === 'readyok');
+    } finally {
+      clearTimeout(limit);
+    }
   }
 
   #send(command) {
@@ -145,7 +158,8 @@ function poolSize() {
 
 /**
  * A team of engines that shares out lists of positions. The results do not
- * depend on how many engines there are.
+ * depend on how many engines there are, so if some of them fail, as they can
+ * when a phone runs out of memory, the others do their work.
  */
 export class EnginePool {
   #engines = [];
@@ -166,14 +180,35 @@ export class EnginePool {
   async searchAll(positions, { nodes, multipv = 2, onResult } = {}) {
     const results = new Array(positions.length).fill(null);
     const todo = [...positions.keys()].filter((i) => positions[i]);
+    if (!todo.length) return results;
     while (this.#engines.length < Math.min(poolSize(), todo.length)) this.#engines.push(new Engine());
-    const work = this.#engines.map(async (engine) => {
-      for (let i = todo.shift(); i !== undefined; i = todo.shift()) {
-        results[i] = await engine.search(positions[i], { nodes, multipv, fresh: true });
-        onResult?.(i, results[i]);
-      }
-    });
-    await Promise.race([this.#aborted, Promise.all(work)]);
+
+    let left = todo.length;
+    const idle = [];
+    await Promise.race([this.#aborted, new Promise((resolve, reject) => {
+      const drop = (engine, error) => {
+        engine.quit();
+        this.#engines = this.#engines.filter((e) => e !== engine);
+        if (!this.#engines.length) reject(error);
+        else if (todo.length && idle.length) work(idle.pop());
+      };
+      const work = async (engine) => {
+        for (let i = todo.shift(); i !== undefined; i = todo.shift()) {
+          try {
+            results[i] = await engine.search(positions[i], { nodes, multipv, fresh: true });
+          } catch (error) {
+            todo.push(i);
+            drop(engine, error);
+            return;
+          }
+          if (!--left) resolve();
+          onResult?.(i, results[i]);
+        }
+        idle.push(engine);
+      };
+      // Positions are only handed to engines that are up and running.
+      for (const engine of this.#engines) engine.ready.then(() => work(engine)).catch((error) => drop(engine, error));
+    })]);
     return results;
   }
 

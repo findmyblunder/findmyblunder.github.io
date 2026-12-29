@@ -18,6 +18,9 @@ let stopDemo = null;
 const stage = new Stage(document.getElementById('stage'), { onMove: (move) => review.play(move), onFlip: () => review.flip() });
 review = new Review(sheet, stage);
 
+let left = { sheet: 0, page: 0, focus: null }; // where the visitor was on the import screen when a review opened
+history.scrollRestoration = 'manual';
+
 // A review started from the import screen, waiting for its address to open it.
 let pending = null;
 
@@ -35,15 +38,21 @@ const home = new Home(sheet, {
 /** Shows the import screen, with a `problem` to report if the address led nowhere. */
 function showHome(problem) {
   review.close();
+  const back = document.body.dataset.view === 'review';
   document.body.dataset.view = 'home';
   document.title = TITLE;
   home.show();
-  sheet.scrollTop = 0;
+  if (back) { // to the same place in the list of games
+    left.focus?.focus({ preventScroll: true });
+    sheet.scrollTop = left.sheet;
+    scrollTo(0, left.page);
+  }
   if (problem) home.fail(problem);
   stopDemo ??= startDemo(stage, caption, parsePgn(SAMPLES[0].pgn));
 }
 
 function showReview(options) {
+  if (document.body.dataset.view === 'home') left = { sheet: sheet.scrollTop, page: scrollY, focus: document.activeElement };
   stopDemo?.();
   stopDemo = null;
   document.body.dataset.view = 'review';
@@ -82,7 +91,7 @@ function route() {
   try {
     const shared = readShareHash(location.hash);
     if (shared) {
-      pending = shared;
+      pending = { ...shared, shared: true };
       count('open-share-link');
       history.replaceState(null, '', `#review-${gameId(shared.game)}`);
     }

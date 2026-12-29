@@ -79,12 +79,13 @@ export class Review {
 
   /**
    * Shows a game, analysing it first unless saved evaluations are given.
-   * @param {{id: string, game: object, level: string, orientation?: 'w'|'b', saved?: object}} options
+   * @param {{id: string, game: object, level: string, orientation?: 'w'|'b', saved?: object, shared?: boolean}} options
+   *   `shared` is for a visitor who came through somebody's link and may not know the site.
    */
-  async open({ id, game, level, orientation = 'w', saved = null }) {
+  async open({ id, game, level, orientation = 'w', saved = null, shared = false }) {
     this.close();
     this.#s = {
-      id, game, level, orientation, evals: saved?.evals ?? new Array(game.plies.length + 1).fill(null),
+      id, game, level, orientation, shared, evals: saved?.evals ?? new Array(game.plies.length + 1).fill(null),
       review: null, ply: 0, tab: 'moves', progress: { checking: false, done: 0, total: 0, fraction: 0 }, line: null, retry: null, live: null, error: null,
     };
     const s = this.#s;
@@ -141,7 +142,7 @@ export class Review {
   /* ---------- Building the page ---------- */
 
   #build() {
-    const { game } = this.#s;
+    const { game, shared } = this.#s;
     const panel = (key) => el('div', { class: 'panel', id: `panel-${key}`, role: 'tabpanel', 'aria-labelledby': `tab-${key}` });
     const ui = this.#ui = {
       graph: new EvalGraph({ onPick: (ply) => this.#go(ply) }),
@@ -162,17 +163,21 @@ export class Review {
     ui.moves.append(this.#moveList());
     ui.engine.addEventListener('pointerdown', () => { ui.pressed = true; });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) ui.engine.addEventListener(type, () => { ui.pressed = false; });
+    const heading = el('h1', { class: 'visually-hidden', tabindex: '-1' }, `${game.white.name} – ${game.black.name}`);
+    const control = (name, label, key, go, props) => button(icon(name), go, { 'aria-label': label, title: `${label} (${key})`, ...props });
     this.#sheet.replaceChildren(el('div', { class: 'review' },
-      el('header', {}, el('a', { class: 'button quiet back', href: '#' }, icon('back'), 'New game'), ui.opening,
+      heading,
+      el('header', {}, el('a', { class: 'button quiet back', href: '#' }, icon('back'), shared ? 'Review my game' : 'New game'), ui.opening,
         button('Share', (e) => this.#share(e.currentTarget), { class: 'quiet share', title: 'Get a link that opens this review' })),
       ui.coach, ui.graph.node, ui.tabs,
       el('div', { class: 'panels' }, ui.report, ui.moves, ui.engine),
       el('div', { class: 'controls' },
-        button(icon('first'), () => this.#go(0), { class: 'far', 'aria-label': 'Start of the game' }),
-        button(icon('prev'), () => this.#step(-1), { 'aria-label': 'Previous move' }),
-        button(icon('next'), () => this.#step(1), { 'aria-label': 'Next move' }),
-        button(icon('last'), () => this.#go(game.plies.length), { class: 'far', 'aria-label': 'End of the game' }),
+        control('first', 'Start of the game', '↑', () => this.#go(0), { class: 'far' }),
+        control('prev', 'Previous move', '←', () => this.#step(-1)),
+        control('next', 'Next move', '→', () => this.#step(1)),
+        control('last', 'End of the game', '↓', () => this.#go(game.plies.length), { class: 'far' }),
         ui.best, ui.moment)));
+    heading.focus({ preventScroll: true }); // the button that led here is gone
     ui.graph.update({ total: game.plies.length, describe: (ply) => this.#describe(ply) });
   }
 
@@ -277,6 +282,7 @@ export class Review {
           .map((r) => row(el('div', {}, badge(r), RATINGS[r].label), count('w', r), count('b', r)))),
         el('tbody', { class: 'phases' }, phase('opening', 'Opening'), phase('middlegame', 'Middlegame'), phase('endgame', 'Endgame'))),
       el('p', { class: 'note' }, 'Accuracy is fitted to Chess.com’s published scores and usually lands within 3 points. Move ratings allow for each player’s rating, as theirs do. Game rating is an estimate of how strong the play looked.'),
+      el('p', { class: 'note keys' }, 'On a keyboard, ← and → step through the game, ↑ and ↓ go to either end, B shows the best move and F flips the board.'),
       el('div', { class: 'actions' }, copy,
         level !== 'deep' && button('Analyse deeper', () => this.open({ id, game, level: level === 'quick' ? 'standard' : 'deep', orientation: this.#s.orientation }), { class: 'quiet' })),
     ];
