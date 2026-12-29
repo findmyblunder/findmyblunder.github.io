@@ -1,7 +1,7 @@
 // Counts visits with GoatCounter, which uses no cookies and does not follow anyone around.
 // Only what is written here is sent: never a name, a game or a share link.
 
-const CODE = ''; // the first part of yourcode.goatcounter.com; nothing is counted while this is empty
+const CODE = 'findmyblunder'; // the first part of yourcode.goatcounter.com; nothing is counted while this is empty
 
 export const counting = CODE !== '';
 

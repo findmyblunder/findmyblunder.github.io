@@ -52,9 +52,11 @@ Usernames and game links go only to the site they belong to, Chess.com or
 Lichess. Everything else the page needs, fonts included, comes from the site
 itself, and there are no cookies.
 
-Visits can be counted with [GoatCounter](https://www.goatcounter.com/). It is off until
-`CODE` in `js/count.js` holds a site code and `img-src` in `index.html` allows its
-address. The security policy at the top of
+Visits are counted with [GoatCounter](https://www.goatcounter.com/), which stores no
+cookies or IP addresses. It is told that the page was opened and from which site, and
+that a review was started, shared or opened from a link, but never a name or a game.
+Its site code is in `js/count.js`, and `img-src` in `index.html` allows its address. If
+you host a copy, empty the code and take that address out. The security policy at the top of
 `index.html` holds the page to that, so a new outside service has to be added
 there first.
 
