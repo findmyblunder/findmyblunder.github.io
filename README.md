@@ -41,9 +41,10 @@ and `serve.py`. Colours are at the top of `css/style.css`.
 ## Privacy and security
 
 Usernames and game links go only to the site they belong to, Chess.com or
-Lichess. Fonts come from Google. Nothing else is sent anywhere, and there are no
-cookies or trackers. The security policy at the top of `index.html` holds the page to that,
-so a new outside service has to be added there first.
+Lichess. Everything else the page needs, fonts included, comes from the site
+itself, and there are no cookies or trackers. The security policy at the top of
+`index.html` holds the page to that, so a new outside service has to be added
+there first.
 
 ## How the numbers are worked out
 
@@ -91,6 +92,7 @@ js/sources.js         Chess.com and Lichess import
 js/ui/                board, graph, import screen, review screen
 data/openings.json    opening names, made by tools/build-openings.html
 tools/tests.html      tests: run serve.py, then open /tools/tests.html
+fonts/                the two fonts, as Google Fonts serves them
 lib/                  Stockfish and chess.js, unmodified
 ```
 
@@ -102,7 +104,8 @@ lib/                  Stockfish and chess.js, unmodified
 | [chess.js 1.4](https://github.com/jhlywa/chess.js) | Jeff Hlywa | BSD 2-Clause (`lib/chessjs/LICENSE`) |
 | [Chess openings](https://github.com/lichess-org/chess-openings) | Lichess contributors | CC0 |
 | [Chess pieces](https://rhosgfx.itch.io/) | RhosGFX | CC0 |
-| Gabarito and Figtree | loaded from Google Fonts | OFL |
+| [Figtree](https://github.com/erikdkennedy/figtree) | The Figtree Project Authors | OFL 1.1 (`fonts/Figtree-OFL.txt`) |
+| [Gabarito](https://github.com/naipefoundry/gabarito) | The Gabarito Project Authors | OFL 1.1 (`fonts/Gabarito-OFL.txt`) |
 
 Stockfish is under the GPL. A published copy has to keep its licence file and the
 link to its source code in the footer, and share the source of any changes made
