@@ -1,0 +1,329 @@
+/* A tournament table: the board on a teal cloth, a white scoresheet beside it.
+   Cream and brown come from the pieces and always mean White and Black. */
+
+:root {
+  color-scheme: light dark;
+  --cloth: #1d4b4e;
+  --cloth-ink: #eef6f2;
+  --cloth-soft: #a9cbc6;
+  --sheet: #ffffff;
+  --sheet-soft: #f0f5f2;
+  --ink: #1a1f1e;
+  --soft: #53625e;
+  --rule: #d5dfdb;
+  --accent: #ab4a2a;
+  --accent-ink: #ffffff;
+  --white-side: #fff2d4;
+  --black-side: #4b2b21;
+  --square-light: #dfe9e2;
+  --square-dark: #6b9b93;
+  --display: Gabarito, "Trebuchet MS", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cloth: #10292b;
+    --cloth-soft: #8fb0ab;
+    --sheet: #17211f;
+    --sheet-soft: #21302d;
+    --ink: #edf3f0;
+    --soft: #9fb3ad;
+    --rule: #304240;
+    --accent: #e08a5f;
+    --accent-ink: #1a1a1a;
+    --black-side: #7a4634;
+  }
+}
+
+/* Move ratings */
+.brilliant { --mark: #109a96 }
+.great { --mark: #3a72c4 }
+.best { --mark: #3f8f3a }
+.excellent { --mark: #5c9a48 }
+.good { --mark: #74955f }
+.book { --mark: #9b7350 }
+.tricky { --mark: #8c55bb }
+.inaccuracy { --mark: #e3b11c; --mark-ink: #1a1a1a }
+.mistake { --mark: #d5691a }
+.miss { --mark: #d9565b }
+.blunder { --mark: #b8232a }
+.forced { --mark: #73827f }
+
+*, ::before, ::after { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--cloth); color: var(--ink); font: 16px/1.5 Figtree, "Segoe UI", system-ui, sans-serif }
+h1, h2, strong, .brand, .headline b { font-family: var(--display) }
+h1 { margin: 0; font-size: clamp(2rem, 3.4vw, 2.6rem); font-weight: 700; line-height: 1.05; text-wrap: balance }
+h2 { margin: 0 0 10px; font-size: 1.2rem; font-weight: 600; line-height: 1.2 }
+p { margin: 0 }
+a { color: inherit }
+ul, ol, dl, dd { margin: 0; padding: 0; list-style: none }
+button, input, textarea { font: inherit; color: inherit }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px;
+  border: 0; border-radius: 8px; background: none; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+button:disabled { opacity: .45; cursor: default }
+.primary { background: var(--accent); color: var(--accent-ink) }
+.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--ink)) }
+.quiet { background: var(--sheet-soft) }
+.quiet:hover { background: var(--rule) }
+.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+
+.badge { display: block; flex: none; width: 22px; height: 22px }
+.badge circle { fill: var(--mark) }
+.badge .stroke { fill: none; stroke: var(--mark-ink, #fff); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round }
+.badge .solid { fill: var(--mark-ink, #fff) }
+
+/* ---------- Layout ---------- */
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 520px); height: 100dvh }
+.table { container-type: size; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--cloth-ink) }
+.brand { position: absolute; top: 14px; left: 20px; display: flex; align-items: center; gap: 8px; font-size: 1.35rem; font-weight: 700; text-decoration: none }
+.stage { width: min(100cqw - 40px, 100cqh - 176px) }
+.caption { min-height: 24px; color: var(--cloth-soft); font-size: .95rem }
+.sheet { background: var(--sheet); overflow-y: auto; overscroll-behavior: contain }
+
+/* ---------- Board ---------- */
+
+.board-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px }
+.player { display: flex; align-items: center; gap: 8px; height: 46px; padding-left: 32px }
+.player .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
+.player .rating { color: var(--cloth-soft) }
+.side { flex: none; width: 14px; height: 14px; border: 2px solid #1a1a1a; border-radius: 4px }
+.side.w { background: var(--white-side) }
+.side.b { background: #bb5938 }
+.flip { position: absolute; top: 10px; right: 14px; min-width: 44px; padding: 10px }
+.flip:hover { background: rgb(255 255 255 / .12) }
+[data-view=home] .flip { display: none }
+.taken { display: flex; flex: none; align-items: center }
+.taken img { width: 20px; height: 20px; margin-right: -9px }
+.taken .gap { margin-left: 7px }
+.taken b { margin-left: 14px; color: var(--cloth-soft); font-size: .85rem }
+.clock { margin-left: auto; padding: 2px 10px; border-radius: 6px; background: rgb(0 0 0 / .25); font-weight: 600; font-variant-numeric: tabular-nums }
+.to-move .clock { background: var(--white-side); color: #1a1a1a }
+
+.evalbar { position: relative; overflow: hidden; border-radius: 5px; background: var(--black-side) }
+.evalbar .fill { position: absolute; inset: auto 0 0; height: var(--white, 50%); background: var(--white-side); transition: height .35s }
+.evalbar.flipped .fill { inset: 0 0 auto }
+.evalbar span { position: absolute; inset: auto 0 4px; color: #1a1a1a; font-size: .7rem; font-weight: 700; text-align: center }
+.evalbar.black-ahead span { inset: 4px 0 auto; color: #fff }
+.evalbar.flipped span { inset: 4px 0 auto }
+.evalbar.flipped.black-ahead span { inset: auto 0 4px }
+
+.board {
+  position: relative; aspect-ratio: 1; border-radius: 5px; user-select: none; -webkit-user-select: none;
+  background: conic-gradient(var(--square-dark) 25%, var(--square-light) 0 50%, var(--square-dark) 0 75%, var(--square-light) 0) 0 0 / 25% 25%;
+}
+.board > * { position: absolute; inset: 0; pointer-events: none }
+.mark, .piece { position: absolute; top: 0; left: 0; width: 12.5%; height: 12.5% }
+.moved { background: color-mix(in srgb, var(--mark, #e6c14a) 72%, transparent) }
+.selected { background: rgb(255 214 102 / .65) }
+.target::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: rgb(26 26 26 / .28) }
+.capture::after { inset: 4%; background: none; border: 5px solid rgb(26 26 26 / .28) }
+.coords span { position: absolute; font-size: clamp(9px, 1.6cqw, 12px); font-weight: 700; line-height: 1 }
+.coords .rank { left: .5%; padding-top: .7% }
+.coords .file { bottom: .7%; width: 12.5%; padding-right: .8%; text-align: right }
+.on-light { color: #3f6b64 }
+.on-dark { color: #0d2926 }
+.piece { transition: transform .2s ease-out }
+.piece img { display: block; width: 100%; height: 100%; padding: 4% }
+.board.instant .piece { transition: none }
+.piece.own { pointer-events: auto; cursor: grab; touch-action: none }
+.piece.dragging { z-index: 2; cursor: grabbing; transition: none }
+.arrows { width: 100%; height: 100% }
+.arrow { opacity: .85 }
+.arrow path { fill: none; stroke: var(--arrow); stroke-width: 15; stroke-linejoin: round }
+.arrow polygon { fill: var(--arrow) }
+.ring { fill: none; stroke: var(--arrow); stroke-width: 7; opacity: .85 }
+.arrow.best { --arrow: #2f7d32 }
+.drawn { --arrow: #e59a2f }
+.corner { position: absolute; width: 5.6%; transform: translate(-58%, -42%); filter: drop-shadow(0 1px 2px rgb(0 0 0 / .4)) }
+.corner .badge { width: 100%; height: auto }
+.corner.edge-right { translate: -40% 0 }
+.corner.edge-top { translate: 0 42% }
+.corner.edge-right.edge-top { translate: -40% 42% }
+.promotion { z-index: 3; inset: 0 auto auto; width: 12.5%; border-radius: 6px; background: #fff; box-shadow: 0 6px 24px rgb(0 0 0 / .45); pointer-events: auto }
+.promotion.from-bottom { inset: auto auto 0 }
+.promotion button { width: 100%; min-height: 0; padding: 4% }
+.promotion button:hover { background: #e3ece7 }
+.promotion img { display: block; width: 100% }
+
+/* ---------- Shared pieces of the sheet ---------- */
+
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--rule) }
+.tabs button { margin-bottom: -2px; border-bottom: 3px solid transparent; border-radius: 0; color: var(--soft) }
+.tabs [aria-selected=true] { border-color: var(--accent); color: var(--ink) }
+.status { color: var(--soft) }
+.status.error { padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, #b8232a 12%, var(--sheet)); color: var(--ink) }
+.actions { display: flex; flex-wrap: wrap; gap: 8px }
+
+/* ---------- Import screen ---------- */
+
+.home { display: grid; gap: 18px; padding: 40px clamp(20px, 3vw, 40px) 28px }
+.home section, .home footer { margin-top: 18px }
+.lead { max-width: 46ch; color: var(--soft); font-size: 1.05rem }
+.source label:not(.button) { display: block; margin-bottom: 6px; font-weight: 600 }
+.field { display: flex; flex-wrap: wrap; gap: 8px }
+.field input[type=text] { flex: 1 1 180px }
+input[type=text], textarea { width: 100%; min-height: 46px; padding: 10px 14px; border: 2px solid var(--rule); border-radius: 8px; background: var(--sheet) }
+input[type=text]:focus, textarea:focus { border-color: var(--accent); outline: 0 }
+textarea { display: block; margin-bottom: 8px; line-height: 1.45; resize: vertical }
+input[type=file]:focus-visible + label, .field:has(input[type=file]:focus-visible) label { outline: 3px solid var(--accent) }
+.depths { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0 }
+.depths legend { float: left; margin-right: 8px; color: var(--soft) }
+.depths label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; font-weight: 600; cursor: pointer }
+.depths input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer }
+.depths label:has(:checked) { background: var(--ink); color: var(--sheet) }
+.depths label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px }
+.results:empty { display: none }
+.results .status:empty { display: none }
+.results > button { margin-top: 10px }
+
+.rows { border-top: 1px solid var(--rule) }
+.rows li { display: flex; border-bottom: 1px solid var(--rule) }
+.row { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0 12px; padding: 9px 6px; border-radius: 0; font-weight: 400; line-height: 1.4; text-align: left }
+.row:hover { background: var(--sheet-soft) }
+.row b { max-width: 100%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
+.row i { color: var(--soft); font-style: normal; font-weight: 400 }
+.row > span:last-child { color: var(--soft); font-size: .92rem }
+.games .row { grid-template-columns: 52px minmax(0, 1fr) }
+.games .row > span:last-child { grid-column: 2 }
+.outcome { grid-row: span 2; align-self: center; width: 46px; border-radius: 5px; font-size: .8rem; font-weight: 700; line-height: 24px; text-align: center }
+.outcome.won { background: #37803a; color: #fff }
+.outcome.lost { background: #b8232a; color: #fff }
+.outcome.drew { background: var(--rule) }
+.remove { color: var(--soft); font-size: 1.3rem }
+.meanings { display: grid; gap: 8px }
+.meanings div { display: grid; grid-template-columns: 22px 92px minmax(0, 1fr); align-items: start; gap: 10px }
+.meanings dt { font-weight: 600 }
+.meanings dd { color: var(--soft) }
+.home footer { display: grid; gap: 4px; color: var(--soft); font-size: .875rem }
+
+/* ---------- Review screen ---------- */
+
+.review { display: flex; flex-direction: column; height: 100% }
+.review > header { display: flex; align-items: center; gap: 12px; padding: 12px 20px }
+.review .back { flex: none; padding: 6px 14px 6px 8px }
+.opening { display: -webkit-box; overflow: hidden; font-weight: 600; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.opening span { color: var(--soft); font-weight: 400 }
+/* Tall enough for most comments, so that the graph below stays put while stepping through. */
+.coach { display: flex; flex-direction: column; gap: 8px; min-height: 204px; padding: 6px 20px 16px }
+.coach p { min-height: 3em }
+.coach-head { display: flex; align-items: center; gap: 10px; min-height: 34px }
+.coach-head .badge { width: 32px; height: 32px }
+.coach strong { flex: 1; font-size: 1.35rem; font-weight: 600; line-height: 1.15 }
+.coach .actions { margin-top: auto }
+.coach progress { width: 100%; height: 10px; accent-color: var(--accent) }
+.chip { flex: none; min-width: 52px; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 6px; font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center }
+.chip.white { background: var(--white-side); color: #1a1a1a }
+.chip.black { border-color: transparent; background: var(--black-side); color: #fff }
+
+.graph { position: relative; flex: none; height: 96px; cursor: pointer; touch-action: pan-y }
+.graph svg { display: block }
+.black-share { fill: var(--black-side) }
+.white-share { fill: var(--white-side) }
+.edge { fill: none; stroke: #1a1a1a; stroke-opacity: .5; stroke-width: 1.5; stroke-linejoin: round }
+.even { stroke: #8f7d6c; stroke-opacity: .55 }
+.cursor { stroke: var(--accent); stroke-width: 3 }
+.crosshair { stroke: #8f7d6c }
+.dot { fill: var(--mark); stroke: #fff; stroke-width: 2 }
+.graph-tip { position: absolute; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px; background: var(--ink); color: var(--sheet); font-size: .9rem; white-space: nowrap; transform: translateX(-50%); pointer-events: none }
+.graph-tip .badge { width: 18px; height: 18px }
+
+.review > .tabs { flex: none; padding: 0 12px }
+.panels { flex: 1; min-height: 0 }
+.panel { height: 100%; padding: 14px 20px; overflow-y: auto; overscroll-behavior: contain }
+
+.report { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums }
+.report td, .report th { padding: 3px 4px; font-weight: 500; text-align: center }
+.report .value { width: 30% }
+.report thead th { padding-bottom: 8px; vertical-align: bottom }
+.report thead div { display: flex; gap: 6px; font-size: .95rem; font-weight: 600; line-height: 1.3; text-align: left }
+.report thead th:last-child div { justify-content: flex-end }
+.report thead .side { flex: none; margin-top: 2px }
+.report thead .name { overflow: hidden; text-overflow: ellipsis }
+.report tbody + tbody::before { content: ""; display: block; height: 14px }
+.headline b { display: block; padding: 4px; border-radius: 8px; font-size: 1.9rem; font-weight: 700; line-height: 1.2; font-variant-numeric: normal }
+.headline td:first-child b { background: var(--white-side); color: #1a1a1a; box-shadow: inset 0 0 0 1px rgb(26 26 26 / .12) }
+.headline td:last-child b { background: var(--black-side); color: #fff }
+.game-rating td { font-size: 1.1rem; font-weight: 700 }
+.counts th div { display: flex; align-items: center; gap: 8px; width: 7.5em; min-height: 26px; margin: auto; text-align: left }
+.count { min-width: 44px; min-height: 30px; padding: 0 10px; background: var(--sheet-soft); font-weight: 700 }
+.count:hover { background: var(--rule) }
+.note { margin: 14px 0; color: var(--soft); font-size: .9rem }
+
+.moves li { display: grid; grid-template-columns: 44px 1fr 1fr; align-items: center; border-bottom: 1px solid var(--rule) }
+.moves .number, .moves .skip { color: var(--soft); font-variant-numeric: tabular-nums }
+.moves .skip { padding-left: 12px }
+.moves button { justify-content: space-between; min-height: 38px; padding: 4px 12px; border-radius: 6px }
+.moves button:hover { background: var(--sheet-soft) }
+.moves [aria-current] { background: var(--ink) !important; color: var(--sheet) }
+
+.lines { display: grid; gap: 4px; margin-top: 10px }
+.lines li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--rule) }
+.lines .chip { margin-top: 3px }
+.line { display: flex; flex-wrap: wrap; gap: 2px }
+/* In the coach's card a line stays on one row and follows the move being shown. */
+.coach .line { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
+.coach .line::after { content: ""; flex: 0 0 32px }
+.line button { flex: none; min-height: 32px; padding: 2px 7px; font-weight: 500 }
+.line button:hover { background: var(--sheet-soft) }
+.line [aria-current] { background: var(--ink); color: var(--sheet) }
+
+.controls { display: flex; flex: none; padding: 10px 12px; border-top: 1px solid var(--rule) }
+.controls button { min-width: 44px; padding: 8px }
+.controls button:not(.primary):hover { background: var(--sheet-soft) }
+.controls .moment { flex: 1; margin-left: 8px; padding: 4px 12px; line-height: 1.2 }
+
+/* ---------- Short windows: leave room for the list of moves ---------- */
+
+@media (max-height: 760px) {
+  .review > header { padding-block: 8px 4px }
+  .coach { gap: 6px; min-height: 184px; padding-bottom: 12px }
+  .graph { height: 68px }
+}
+
+/* ---------- Small screens: the sheet scrolls as one ---------- */
+
+@media (max-height: 560px), (max-width: 680px), (max-width: 900px) and (orientation: portrait) {
+  .review { height: auto }
+  .coach { min-height: 0 }
+  .panel { height: auto; overflow: visible }
+  .controls { position: sticky; bottom: 0; background: var(--sheet) }
+  [data-view=review] .brand { display: none }
+  [data-view=review] .stage { width: min(100cqw - 24px, 100cqh - 96px) }
+}
+
+/* ---------- Narrow screens: board above, sheet below ---------- */
+
+@media (max-width: 680px), (max-width: 900px) and (orientation: portrait) {
+  main { display: block; height: auto }
+  .sheet { overflow: visible }
+  .table { container-type: inline-size }
+  .brand { position: static; align-self: flex-start; padding: 10px 16px }
+  [data-view=home] .stage, .caption { display: none }
+  [data-view=review] .stage { width: min(100cqw, max(340px, 100dvh - 340px)) } /* room for the coach */
+  .player { height: 44px; padding-inline: 12px }
+  .player:first-child { padding-right: 54px }
+  .flip { top: 0; right: 2px }
+  .board-row { display: block }
+  .evalbar { height: 18px; border-radius: 0 }
+  .evalbar .fill, .evalbar.flipped .fill { inset: 0 auto 0 0; width: var(--white, 50%); height: auto; transition: width .35s }
+  .evalbar span, .evalbar.flipped span { inset: 0 auto auto 8px; line-height: 18px }
+  .evalbar.black-ahead span, .evalbar.flipped.black-ahead span { inset: 0 8px auto auto }
+  .board { border-radius: 0 }
+  .home { padding-top: 26px }
+  /* The coach comes straight after the board, where it can be read without scrolling. */
+  .review > header { order: 1; padding: 0 16px 14px }
+  .review > :not(.coach, header) { order: 2 }
+  .coach { padding: 14px 16px }
+  .panel { padding-inline: 16px }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important }
+}

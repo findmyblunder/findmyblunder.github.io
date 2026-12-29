@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Runs only this site's own code, and may contact only the addresses listed here. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.chess.com https://lichess.org; img-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+  <title>Postmortem: free chess game review</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Free, unlimited chess game review. Import a game from Chess.com, Lichess or PGN and get accuracy scores, a rating for every move, and plain-English explanations of your mistakes.">
+  <meta name="theme-color" content="#1d4b4e" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10292b" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="pieces/bN.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-view="home">
+  <main>
+    <section class="table" aria-label="Board">
+      <a class="brand" href="#"><img src="pieces/bN.svg" alt="" width="34" height="34">Postmortem</a>
+      <div class="stage" id="stage"></div>
+      <p class="caption" id="caption"></p>
+    </section>
+    <section class="sheet" id="sheet" aria-label="Review">
+      <noscript>This site runs a chess engine in your browser, so it needs JavaScript turned on.</noscript>
+    </section>
+  </main>
+</body>
+</html>

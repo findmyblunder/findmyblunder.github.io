@@ -1,0 +1,113 @@
+# Postmortem
+
+**<https://tpitma.github.io/postmortem/>**
+
+Free chess game review, with no account and no daily limit. Import a game from
+Chess.com, Lichess or a PGN and you get:
+
+- a rating for every move, from Brilliant to Blunder
+- accuracy and an estimated game rating for both players
+- an evaluation graph and bar
+- a coach that explains each move in words
+- the engine's better move, played out on the board
+- a chance to retry your mistakes, or try any other move against the live engine
+
+There is no server. Stockfish runs in the visitor's own browser, so the site is
+a folder of static files and costs nothing to host. Reviews are kept in the
+visitor's browser only.
+
+## Run it on your computer
+
+You need [Python](https://www.python.org/downloads/) 3.
+
+```
+python serve.py
+```
+
+This opens http://localhost:8000, or the next port if that one is in use.
+Opening `index.html` directly does not work, because browsers refuse to load
+modules and web workers from plain files.
+
+## Publishing
+
+GitHub Pages serves the site straight from the `main` branch. There is nothing to
+build: push a change and it is live within about ten minutes.
+
+To host a copy somewhere else, upload the folder to any host for static files. To
+give it another name, change `index.html` (title and heading), `js/main.js` (page
+title), `js/ui/home.js` (footer), `js/export.js` (the annotator in exported PGNs)
+and `serve.py`. Colours are at the top of `css/style.css`.
+
+## Privacy and security
+
+Usernames and game links go only to the site they belong to, Chess.com or
+Lichess. Fonts come from Google. Nothing else is sent anywhere, and there are no
+cookies or trackers. The security policy at the top of `index.html` holds the page to that,
+so a new outside service has to be added there first.
+
+## How the numbers are worked out
+
+**Move ratings** follow the limits Chess.com
+[publishes](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-and-more).
+Each engine score becomes a winning chance, and a move is rated by how much of
+that chance it gives away:
+
+| Lost        | Rating     |
+| ----------- | ---------- |
+| up to 2%    | Excellent  |
+| up to 5%    | Good       |
+| up to 10%   | Inaccuracy |
+| up to 20%   | Mistake    |
+| more        | Blunder    |
+
+Best, Brilliant, Great, Tricky, Miss, Book and Forced have rules of their own in
+`js/report.js`.
+
+**Accuracy** comes from the same losses. Chess.com has not published its
+formula, so this one was fitted to the accuracy it shows for 318 performances by
+players rated 100 to 3,300. On 25 other games it was then 4.5 points off on
+average, and 10 or more points off one time in ten. It agreed with Chess.com on
+who had played more accurately in 24 of the 25.
+
+**Game rating** is a rough estimate. It compares the accuracy with what is
+typical at each rating, and leans on the player's real rating when it is known.
+
+The same game always gives the same review at the same depth. It will not match
+Chess.com move for move, because their engine settings are not public. Positions
+where someone went wrong are searched again for longer before the review is shown.
+
+## What is where
+
+```
+index.html            the page
+css/style.css         all styling, light and dark
+js/main.js            decides which screen to show
+js/engine.js          talks to Stockfish
+js/evaluate.js        runs it over a whole game
+js/report.js          move ratings, accuracy, game rating
+js/coach.js           explanations
+js/tactics.js         forks, pins, sacrifices and other board facts
+js/sources.js         Chess.com and Lichess import
+js/ui/                board, graph, import screen, review screen
+data/openings.json    opening names, made by tools/build-openings.html
+tools/tests.html      tests: run serve.py, then open /tools/tests.html
+lib/                  Stockfish and chess.js, unmodified
+```
+
+## Credits and licences
+
+| Part | By | Licence |
+| ---- | -- | ------- |
+| [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), lite single-threaded build | Stockfish and Stockfish.js contributors | GPLv3 (`lib/stockfish/Copying.txt`) |
+| [chess.js 1.4](https://github.com/jhlywa/chess.js) | Jeff Hlywa | BSD 2-Clause (`lib/chessjs/LICENSE`) |
+| [Chess openings](https://github.com/lichess-org/chess-openings) | Lichess contributors | CC0 |
+| [Chess pieces](https://rhosgfx.itch.io/) | RhosGFX | CC0 |
+| Gabarito and Figtree | loaded from Google Fonts | OFL |
+
+Stockfish is under the GPL. A published copy has to keep its licence file and the
+link to its source code in the footer, and share the source of any changes made
+to the engine itself.
+
+Game imports use the public [Chess.com](https://www.chess.com/news/view/published-data-api)
+and [Lichess](https://lichess.org/api) APIs. This project is not connected with
+either site.

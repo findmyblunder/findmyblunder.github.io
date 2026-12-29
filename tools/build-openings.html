@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Build openings.json</title>
+<style>body { font: 16px/1.5 system-ui; margin: 2rem; max-width: 40rem }</style>
+<h1>Build openings.json</h1>
+<p>Turns the five lichess-org/chess-openings files in <code>tools/openings/</code> into <code>data/openings.json</code>.
+Only needed after updating those files.</p>
+<p id="status">Working…</p>
+<script type="module">
+import { Chess } from '../lib/chessjs/chess.js';
+
+// A position is identified by piece placement, side to move and castling rights,
+// so the same opening is recognised whatever order its moves were played in.
+const names = [];
+const positions = {};
+let lines = 0;
+for (const file of 'abcde') {
+  const rows = (await (await fetch(`openings/${file}.tsv`)).text()).trim().split('\n').slice(1);
+  for (const row of rows) {
+    const [eco, name, pgn] = row.split('\t');
+    const chess = new Chess();
+    let key;
+    for (const san of pgn.split(/\s+/).filter((t) => !/^\d+\.+$/.test(t))) {
+      chess.move(san);
+      key = chess.fen().split(' ').slice(0, 3).join(' ');
+      positions[key] ??= -1; // on the way to a named line, but unnamed itself
+    }
+    positions[key] = names.push(`${eco} ${name}`) - 1;
+    lines++;
+  }
+}
+window.openings = JSON.stringify({ names, positions });
+const link = Object.assign(document.createElement('a'), {
+  href: URL.createObjectURL(new Blob([window.openings], { type: 'application/json' })),
+  download: 'openings.json',
+  textContent: 'Download openings.json',
+});
+document.getElementById('status').replaceChildren(`${lines} lines, ${Object.keys(positions).length} positions. `, link);
+window.done = true;
+</script>
+</html>
