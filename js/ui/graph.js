@@ -1,4 +1,4 @@
-// The evaluation graph: White's share of the winning chances after every move.
+// The evaluation graph: the evaluation bar after every move, side by side.
 // Hover for details, click or drag to jump to a position.
 
 import { badge } from './badges.js';
@@ -6,7 +6,7 @@ import { el } from './dom.js';
 
 export class EvalGraph {
   #onPick;
-  #data = { chances: [], total: 1, ratings: [], moments: [], describe: () => ({}) };
+  #data = { shares: [], total: 1, ratings: [], moments: [], describe: () => ({}) };
   #ply = 0;
   #hover = null;
 
@@ -35,7 +35,7 @@ export class EvalGraph {
 
   /**
    * @param {object} data
-   * @param {Array<number|null>} data.chances White's winning chance per position; null while unknown.
+   * @param {Array<number|null>} data.shares White's share of the evaluation bar per position; null while unknown.
    * @param {number} data.total Half-moves in the game.
    * @param {string[]} data.ratings Rating per half-move.
    * @param {number[]} data.moments Half-moves to mark with a dot.
@@ -58,13 +58,13 @@ export class EvalGraph {
   #draw() {
     const { clientWidth: width, clientHeight: height } = this.node;
     if (!width) return;
-    const { chances, total, moments, ratings } = this.#data;
+    const { shares, total, moments, ratings } = this.#data;
     const x = (ply) => (ply / total) * width;
-    const y = (chance) => 2 + (1 - chance) * (height - 4);
+    const y = (share) => 2 + (1 - share) * (height - 4);
     for (const [key, value] of Object.entries({ width, height, viewBox: `0 0 ${width} ${height}` })) this.svg.setAttribute(key, value);
 
     // While the engine is still working, join up whatever is known so far.
-    const points = chances.map((c, i) => (c === null || c === undefined ? null : [x(i), y(c)])).filter(Boolean);
+    const points = shares.map((s, i) => (s === null || s === undefined ? null : [x(i), y(s)])).filter(Boolean);
     const line = points.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join('L');
     const shapes = [el('svg:rect', { class: 'black-share', width, height })];
     if (points.length > 1) {
@@ -75,7 +75,7 @@ export class EvalGraph {
     }
     shapes.push(el('svg:line', { class: 'even', x1: 0, x2: width, y1: height / 2, y2: height / 2 }));
     for (const i of moments) {
-      if (chances[i + 1] != null) shapes.push(el('svg:circle', { class: `dot ${ratings[i]}`, cx: x(i + 1), cy: Math.min(height - 6, Math.max(6, y(chances[i + 1]))), r: 4.5 }));
+      if (shares[i + 1] != null) shapes.push(el('svg:circle', { class: `dot ${ratings[i]}`, cx: x(i + 1), cy: Math.min(height - 6, Math.max(6, y(shares[i + 1]))), r: 4.5 }));
     }
     const cursor = (ply, className) => el('svg:line', { class: className, x1: x(ply), x2: x(ply), y1: 0, y2: height });
     if (this.#hover !== null) shapes.push(cursor(this.#hover, 'crosshair'));

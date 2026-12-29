@@ -3,7 +3,7 @@
 import { EnginePool } from './engine.js';
 import { turnAt } from './pgn.js';
 import { reviewGame } from './report.js';
-import { chanceFor, scoreOf } from './score.js';
+import { chanceFor, eloOf, scoreOf } from './score.js';
 import { other, squareName } from './tactics.js';
 
 /** Search effort per position. Fixed node counts make results repeatable and timing predictable. */
@@ -14,7 +14,7 @@ export const DEPTHS = {
 };
 
 const LONGER = 4; // a second look gets this many times the usual effort
-const DOUBT = 0.04; // winning chances by which two searches may disagree
+const DOUBT = 0.05; // winning chances by which two searches may disagree
 const ERROR = 0.1; // winning chances lost by a move the coach will correct
 const CLEAR_ERROR = 0.2;
 
@@ -79,7 +79,8 @@ function worthAnotherLook(game, evals) {
   const again = new Set();
   game.plies.forEach((move, i) => {
     const [before, after] = [evals[i], evals[i + 1]];
-    const change = chanceFor(scoreOf(after), move.color) - chanceFor(scoreOf(before), move.color);
+    const chance = (evaluation) => chanceFor(scoreOf(evaluation), move.color, eloOf(game, move.color));
+    const change = chance(after) - chance(before);
     const asExpected = before.lines[0].pv[0] === move.lan;
     if (change > DOUBT || (asExpected && change < -DOUBT)) {
       // The engine's own choice was played, or something better than it, yet the score moved: one search missed something.

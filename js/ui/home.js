@@ -11,15 +11,15 @@ import { el, storage } from './dom.js';
 
 const MEANINGS = {
   brilliant: 'A piece sacrifice that works.',
-  great: 'Clearly better than anything else on the board.',
+  great: 'Clearly better than anything else, or it turns the game around.',
   best: 'The engine’s first choice.',
   excellent: 'Nearly as good as the best move.',
   good: 'Sound, with something a little stronger available.',
   book: 'A known opening move.',
   tricky: 'Not the best, but it sets the opponent a real problem.',
   inaccuracy: 'Gives away 5 to 10% of the winning chances.',
-  mistake: 'Gives away 10 to 20%.',
-  blunder: 'Gives away more than 20%.',
+  mistake: 'Gives away more than 10%.',
+  blunder: 'Gives away more than 20%, and loses material or allows mate.',
   miss: 'Lets an opponent’s mistake or a quick mate go unpunished.',
 };
 const TABS = { ...Object.fromEntries(Object.entries(SITES).map(([k, v]) => [k, v.label])), pgn: 'PGN' };
@@ -67,7 +67,7 @@ export class Home {
       el('footer', {},
         el('p', {}, 'Postmortem is independent and not connected with Chess.com or Lichess.'),
         el('p', {}, 'Engine: ', link('https://github.com/nmrugg/stockfish.js', 'Stockfish 19'), ' (GPLv3). Openings: ',
-          link('https://github.com/lichess-org/chess-openings', 'lichess-org'), '. Pieces: ', link('https://rhosgfx.itch.io/', 'RhosGFX'), '.')),
+          link('https://github.com/lichess-org/chess-openings', 'lichess-org'), '.')),
     ));
     this.#showSource();
   }

@@ -24,28 +24,6 @@ const theAt = (board, sq) => `the ${nameAt(board, sq)} on ${t.squareName(sq)}`;
 const list = (items) => (items.length < 2 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Plays a line until the captures die down and tallies what each side lost. */
-function settle(fen, lans, limit = 8) {
-  const moves = playLine(fen, lans.slice(0, limit + 4));
-  // Never stop halfway through an exchange.
-  let end = moves.length;
-  while (end > 1) {
-    const last = moves[end - 1];
-    const open = last.captured && t.exchange(t.readBoard(last.after), t.squareIndex(last.to), t.other(last.color)) > 0;
-    if (end <= limit && !open) break;
-    end--;
-  }
-  const taken = { w: [], b: [] }; // pieces taken *by* each side
-  for (const m of moves.slice(0, end)) {
-    if (m.captured) taken[m.color].push(m.captured);
-    if (m.promotion) taken[m.color].push('promotion');
-  }
-  return taken;
-}
-
-const pieceValue = (k) => (k === 'promotion' ? 8 : t.VALUE[k]);
-const total = (pieces) => pieces.reduce((sum, k) => sum + pieceValue(k), 0);
-
 /** Names a material swing, such as "a knight" or "the exchange", or null when it is too muddled to name. */
 function nameSwing(won, given) {
   const minor = (k) => k === 'n' || k === 'b';
@@ -65,8 +43,8 @@ function nameSwing(won, given) {
   const mainText = main === 'q' ? 'the queen' : `a ${NAMES[main]}`;
   if (!right.length) return mainText;
   if (main === 'r' && pieces.length === 1 && 'nb'.includes(pieces[0]) && pawns <= 1) return 'the exchange';
-  if (!pieces.length && pawns < pieceValue(main)) return `${mainText} for ${pawnText}`;
-  if (pieces.length === 1 && !pawns && pieceValue(pieces[0]) < pieceValue(main)) return `${mainText} for a ${NAMES[pieces[0]]}`;
+  if (!pieces.length && pawns < t.VALUE[main]) return `${mainText} for ${pawnText}`;
+  if (pieces.length === 1 && !pawns && pieces[0] !== 'promotion' && t.VALUE[pieces[0]] < t.VALUE[main]) return `${mainText} for a ${NAMES[pieces[0]]}`;
   return null;
 }
 
@@ -94,8 +72,7 @@ export function purposes(move, { recent = [], line = [] } = {}) {
   if (move.captured) {
     const risk = t.exchange(after, to, enemy);
     const net = t.VALUE[move.captured] - risk;
-    const taken = settle(move.before, [move.lan, ...line]);
-    const profit = total(taken[me]) - total(taken[enemy]);
+    const profit = t.gained(t.settle(move.before, [move.lan, ...line]), me);
     const target = `the ${NAMES[move.captured]} on ${move.to}`;
     if (t.takesBack(move, recent)) out.push(fact('take', `back on ${move.to}`));
     else if (net >= 2 && profit >= 2) {
@@ -226,7 +203,7 @@ export function comment(ctx) {
   if (rating === 'brilliant') return aboutSacrifice(ctx);
 
   const told = sentence(purposes(move, { recent, line: after.lines[0]?.pv }).slice(0, 2));
-  if (rating === 'great') return join(told, aboutOnlyMove(ctx));
+  if (rating === 'great') return join(told, whyGreat(ctx));
   if (rating === 'tricky') {
     const { offer } = ctx.rated;
     const lead = offer ? `Offers ${theAt(t.readBoard(move.after), offer.sq)}.` : told;
@@ -238,21 +215,24 @@ export function comment(ctx) {
   if (rating === 'good') return join(told, `${best.san} was a little stronger.`);
   if (told) return told;
   const chance = chanceFor(score, move.color);
-  if (chance >= 0.9) return 'Stays in full control.';
-  if (chance >= 0.6) return 'Keeps the advantage.';
-  if (chance >= 0.4) return 'Keeps the game level.';
+  if (chance >= 0.95) return 'Stays in full control.';
+  if (chance >= 0.65) return 'Keeps the advantage.';
+  if (chance >= 0.35) return 'Keeps the game level.';
   return rating === 'best' ? 'The toughest defence in a difficult position.' : 'Keeps fighting in a difficult position.';
 }
 
-function aboutOnlyMove({ move, rated: { second }, after }) {
-  const chance = chanceFor(scoreOf(after), move.color);
-  if (chanceFor(second.score, move.color) >= 0.6) {
-    return `By far the strongest move: ${second.san}, the next best, would leave ${formatScore(second.score)} instead of ${formatScore(scoreOf(after))}.`;
+function whyGreat({ move, recent, rated: { second, alone }, after }) {
+  const score = scoreOf(after);
+  const chance = chanceFor(score, move.color);
+  if (!alone) return `Makes the most of ${recent.at(-1).san}${chance >= 0.43 ? `: ${standing(score)}` : ' and gets back into the game'}.`;
+  if (chanceFor(second.score, move.color) >= 0.65) {
+    return `By far the strongest move: ${second.san}, the next best, would leave ${formatScore(second.score)} instead of ${formatScore(score)}.`;
   }
-  const what = chance >= 0.9 ? 'keeps the win'
-    : chance >= 0.65 ? 'keeps a clear advantage'
-    : chance >= 0.55 ? 'keeps an edge'
-    : 'holds the balance';
+  const what = chance >= 0.95 ? 'keeps the win'
+    : chance >= 0.7 ? 'keeps a clear advantage'
+    : chance >= 0.57 ? 'keeps an edge'
+    : chance >= 0.43 ? 'holds the balance'
+    : `keeps ${SIDES[move.color]} in the game`;
   return `The only move that ${what}: after ${second.san}, the next best, ${standing(second.score)}.`;
 }
 
@@ -288,13 +268,13 @@ function whatWentWrong(ctx) {
     return n === 1 ? `${best.san} was checkmate.` : `There was a forced mate in ${n}, starting with ${best.san}.`;
   }
 
-  const played = settle(move.before, [move.lan, ...line]);
-  const ideal = settle(move.before, ctx.before.lines[0].pv);
-  const net = (taken) => total(taken[me]) - total(taken[enemy]);
+  const played = t.settle(move.before, [move.lan, ...line]);
+  const ideal = t.settle(move.before, ctx.before.lines[0].pv);
+  const net = (taken) => t.gained(taken, me);
   const cost = nameSwing(played[enemy], played[me]);
 
   if (rating === 'miss' && net(played) >= -1) {
-    return isError(previousRating) ? `This lets ${SIDES[enemy]} off the hook.` : 'This lets a big chance go.';
+    return isError(previousRating) ? `This lets ${SIDES[enemy]} off the hook.` : 'This lets a good chance go.';
   }
 
   if (net(played) <= -1 && net(ideal) - net(played) >= 1) {
@@ -321,13 +301,13 @@ function whatWentWrong(ctx) {
   // Nothing concrete was lost, so say what happened to the position.
   const change = `${formatScore(was)} to ${formatScore(now)}`;
   const [had, has] = [chanceFor(was, me), chanceFor(now, me)];
-  if (has >= 0.55) {
+  if (has >= 0.57) {
     const share = had - 0.5 > 2 * (has - 0.5) ? 'most' : 'part';
     return `${capital(standing(now)).replace(' is ', ' is still ')}, but gives back ${share} of the advantage: ${change}.`;
   }
-  if (has >= 0.45) return had >= 0.6 ? `This lets the advantage slip: ${change}.` : `This gives up some ground: ${change}.`;
-  if (had >= 0.45) return `${SIDES[enemy]} ${has >= 0.4 ? 'gets the edge' : 'takes over'} after ${reply.san}: ${change}.`;
-  if (had >= 0.3) return `This adds to ${SIDES[enemy]}’s advantage: ${change}.`;
+  if (has >= 0.43) return had >= 0.65 ? `This lets the advantage slip: ${change}.` : `This gives up some ground: ${change}.`;
+  if (had >= 0.43) return `${SIDES[enemy]} ${has >= 0.35 ? 'gets the edge' : 'takes over'} after ${reply.san}: ${change}.`;
+  if (had >= 0.22) return `This adds to ${SIDES[enemy]}’s advantage: ${change}.`;
   return `This makes a difficult position harder: ${change}.`;
 }
 
@@ -358,7 +338,7 @@ export function summary(game, review) {
     : game.result === '1/2-1/2' ? `Drawn${howItEnded(game)} after ${moves}.`
     : `${capital(moves)} played, with no result recorded.`;
   if (review.turningPoint === null) {
-    const winning = (i) => winner && chanceFor(scoreOf(review.evals.at(i)), winner) > 0.75;
+    const winning = (i) => winner && chanceFor(scoreOf(review.evals.at(i)), winner) > 0.83;
     const story = !winning(-1) ? 'Neither side made a serious mistake.'
       : winning(0) ? `${SIDES[winner]} was winning from the start.` // possible in a game from a set position
       : 'No single move decided it: the advantage grew step by step.';

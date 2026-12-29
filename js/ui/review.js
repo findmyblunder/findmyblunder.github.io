@@ -9,9 +9,9 @@ import { annotatedPgn } from '../export.js';
 import { fenAt, playLine, recentMoves } from '../pgn.js';
 import { findOpening, loadBook, lookUp } from '../openings.js';
 import { gameRating, rateMove, RATINGS, reviewGame } from '../report.js';
-import { formatScore, scoreOf, winChance } from '../score.js';
+import { barShare, eloOf, formatScore, scoreOf } from '../score.js';
 import { other } from '../tactics.js';
-import { saveReview } from '../store.js';
+import { relistReview, saveReview } from '../store.js';
 import { badge } from './badges.js';
 import { el, icon } from './dom.js';
 import { EvalGraph } from './graph.js';
@@ -24,12 +24,13 @@ const SOUND = ['best', 'excellent', 'great', 'brilliant'];
 const LISTED = ['brilliant', 'great', 'book', 'best', 'excellent', 'good', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder', 'forced'];
 const MARKED = new Set(['brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder']);
 const ERRORS = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
+const IMPROVABLE = new Set(['good', 'tricky', ...ERRORS]); // the best move is pointed out beside these
 const SIDES = { w: 'White', b: 'Black' };
 const TABS = ['report', 'moves', 'engine'];
 
 const button = (text, onclick, props = {}) => el('button', { type: 'button', onclick, ...props }, text);
 const numbered = (move) => `${Number(move.before.split(' ')[5])}${move.color === 'w' ? '.' : '…'}${move.san}`;
-const chip = (score) => el('span', { class: `chip ${score && winChance(score) < 0.5 ? 'black' : 'white'}`, 'aria-live': 'off' }, score ? formatScore(score) : '…');
+const chip = (score) => el('span', { class: `chip ${score && barShare(score) < 0.5 ? 'black' : 'white'}`, 'aria-live': 'off' }, score ? formatScore(score) : '…');
 const progressText = ({ checking, done, total }) => (!total ? 'Starting the engine…' : checking ? `Double-checking key positions: ${done} of ${total}` : `${done} of ${total} positions`);
 const isOver = (fen) => new Chess(fen).isGameOver();
 
@@ -58,9 +59,10 @@ export class Review {
   /**
    * What is on screen, or null when no game is open:
    *   ply    half-moves played in the position shown (0 = start)
-   *   line   moves tried away from the game: { base, back, nodes, at }. It leaves the game after
+   *   line   moves tried away from the game: { base, back, nodes, at, best }. It leaves the game after
    *          half-move `base`; `at` of its nodes are on the board; "Back to the game" goes to `back`.
-   *          Each node is { move, after, firm, rated, text, engine }.
+   *          Each node is { move, after, firm, rated, text, engine }. While "Best move" is on, `best`
+   *          holds what to put back when it is switched off: { line }.
    *   retry  a mistake being retried: { index, phase, move, note }, where phase is
    *          'asking', 'checking', 'wrong' or 'right'
    *   live   the live engine's view of the position shown
@@ -101,7 +103,8 @@ export class Review {
         },
       });
       abort.signal.throwIfAborted();
-      if (!saved) this.#save();
+      if (saved) relistReview(id, [s.review.white.accuracy, s.review.black.accuracy]);
+      else this.#save();
       this.#finish();
     } catch (error) {
       if (abort.signal.aborted || this.#s !== s) return;
@@ -146,6 +149,9 @@ export class Review {
       report: panel('report'), moves: panel('moves'), engine: panel('engine'),
       engineKey: null,
       pressed: false, // a press on an engine line is under way
+      best: button([badge('best'), el('span', {}, 'Best', el('span', { class: 'extra' }, ' move'))], () => this.#toggleBest(), {
+        class: 'best-move', 'aria-label': 'Best move', 'aria-pressed': 'false', 'aria-keyshortcuts': 'b', title: 'What was best here? (B)', disabled: true,
+      }),
       moment: button('Next key moment', () => this.#nextMoment(), { class: 'primary moment', disabled: true }),
       tabs: el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Review' }, TABS.map((key) => button(key[0].toUpperCase() + key.slice(1), () => this.#show(key), {
         role: 'tab', id: `tab-${key}`, 'aria-controls': `panel-${key}`, onkeydown: (e) => this.#tabKey(e, key),
@@ -159,11 +165,11 @@ export class Review {
       ui.coach, ui.graph.node, ui.tabs,
       el('div', { class: 'panels' }, ui.report, ui.moves, ui.engine),
       el('div', { class: 'controls' },
-        button(icon('first'), () => this.#go(0), { 'aria-label': 'Start of the game' }),
+        button(icon('first'), () => this.#go(0), { class: 'far', 'aria-label': 'Start of the game' }),
         button(icon('prev'), () => this.#step(-1), { 'aria-label': 'Previous move' }),
         button(icon('next'), () => this.#step(1), { 'aria-label': 'Next move' }),
-        button(icon('last'), () => this.#go(game.plies.length), { 'aria-label': 'End of the game' }),
-        ui.moment)));
+        button(icon('last'), () => this.#go(game.plies.length), { class: 'far', 'aria-label': 'End of the game' }),
+        ui.best, ui.moment)));
     ui.graph.update({ total: game.plies.length, describe: (ply) => this.#describe(ply) });
   }
 
@@ -190,7 +196,7 @@ export class Review {
 
   #onProgress() {
     const { evals, progress } = this.#s;
-    this.#ui.graph.update({ chances: evals.map((e) => (e ? winChance(scoreOf(e)) : null)) });
+    this.#ui.graph.update({ shares: evals.map((e) => (e ? barShare(scoreOf(e)) : null)) });
     const bar = this.#ui.coach.querySelector('progress');
     bar.value = progress.fraction;
     this.#ui.coach.querySelector('.tally').textContent = progressText(progress);
@@ -202,7 +208,7 @@ export class Review {
     const { name, eco } = review.opening;
     const ui = this.#ui;
     ui.opening.replaceChildren(name ?? (game.headers.FEN ? 'Custom position' : 'Unusual opening'), eco ? el('span', {}, ` ${eco}`) : '');
-    ui.graph.update({ chances: s.evals.map((e) => winChance(scoreOf(e))), ratings: review.moves.map((m) => m.rating), moments: review.keyMoments });
+    ui.graph.update({ shares: s.evals.map((e) => barShare(scoreOf(e))), ratings: review.moves.map((m) => m.rating), moments: review.keyMoments });
     review.moves.forEach((m, i) => {
       if (MARKED.has(m.rating)) ui.moves.querySelector(`[data-ply="${i + 1}"]`).append(badge(m.rating, { label: true }));
     });
@@ -246,7 +252,7 @@ export class Review {
         el('tbody', { class: 'counts' }, LISTED.filter((r) => r !== 'forced' || white.counts.forced || black.counts.forced)
           .map((r) => row(el('div', {}, badge(r), RATINGS[r].label), count('w', r), count('b', r)))),
         el('tbody', { class: 'phases' }, phase('opening', 'Opening'), phase('middlegame', 'Middlegame'), phase('endgame', 'Endgame'))),
-      el('p', { class: 'note' }, 'Accuracy is fitted to Chess.com’s published scores and usually lands within a few points. Game rating is an estimate of how strong the play looked.'),
+      el('p', { class: 'note' }, 'Accuracy is fitted to Chess.com’s published scores and usually lands within 3 points. Move ratings allow for each player’s rating, as theirs do. Game rating is an estimate of how strong the play looked.'),
       el('div', { class: 'actions' }, copy,
         level !== 'deep' && button('Analyse deeper', () => this.open({ id, game, level: level === 'quick' ? 'standard' : 'deep', orientation: this.#s.orientation }), { class: 'quiet' })),
     ];
@@ -329,7 +335,7 @@ export class Review {
     const actions = {
       ArrowLeft: () => this.#step(-1), ArrowRight: () => this.#step(1),
       ArrowUp: () => this.#go(0), ArrowDown: () => this.#go(this.#s.game.plies.length),
-      f: () => this.flip(),
+      b: () => this.#toggleBest(), f: () => this.flip(),
     };
     if (!Object.hasOwn(actions, event.key)) return;
     event.preventDefault();
@@ -354,7 +360,10 @@ export class Review {
       s.line = { base: s.ply, back: s.ply, nodes: [], at: 0 };
     }
     const { line } = s;
-    if (line.nodes[line.at]?.move.lan !== move.lan) line.nodes.splice(line.at, Infinity, { move, after: null });
+    if (line.nodes[line.at]?.move.lan !== move.lan) {
+      line.nodes.splice(line.at, Infinity, { move, after: null });
+      line.best = null;
+    }
     this.#stepLine(line.at + 1);
   }
 
@@ -362,32 +371,58 @@ export class Review {
   #follow(moves, count) {
     const s = this.#s;
     s.line ??= { base: s.ply, back: s.ply, nodes: [], at: 0 };
+    s.line.best = null;
     s.line.nodes.splice(s.line.at, Infinity, ...moves.map((move) => ({ move, after: null, engine: true })));
     this.#stepLine(s.line.at + count);
   }
 
-  /** Shows the engine's choice in place of half-move `i`, with its follow-up ready to step through. */
-  #showBest(i) {
+  /**
+   * The decision "Best move" is about: the one that led to the position shown or, at the start of the
+   * game, the first. `before` is the evaluation it was made from, or null while that is not known;
+   * `kept` are the tried moves leading up to it.
+   */
+  #decision() {
+    const { line, retry, ply, evals, review } = this.#s;
+    if (!review) return { before: null };
+    if (!line) {
+      const base = retry ? retry.index : Math.max(0, ply - 1);
+      return { base, kept: [], before: evals[base] };
+    }
+    const kept = line.nodes.slice(0, line.at - 1);
+    const from = kept.at(-1);
+    return { base: line.base, kept, before: from ? (from.firm ? from.after : null) : evals[line.base] };
+  }
+
+  /** Shows the engine's choice in place of the move just made, with its follow-up ready to step through, or puts that move back. */
+  #toggleBest() {
     const s = this.#s;
-    const before = s.evals[i];
+    if (s.line?.best) {
+      s.line = s.line.best.line;
+      this.#changed();
+      return;
+    }
+    const { base, kept, before } = this.#decision();
+    if (!before) return;
     const [top] = before.lines;
-    const nodes = playLine(fenAt(s.game, i), top.pv.slice(0, 10)).map((move) => ({ move, after: null, engine: true }));
+    const [node, ...rest] = playLine(kept.at(-1)?.move.after ?? fenAt(s.game, base), top.pv.slice(0, 10)).map((move) => ({ move, after: null, engine: true }));
+    if (!node) return;
+    const played = !s.line && s.game.plies[base].lan === node.move.lan;
     s.retry = null;
-    s.ply = i;
-    s.line = { base: i, back: i + 1, nodes, at: 1 };
-    const [node] = nodes;
+    s.line = { base, back: s.line ? s.line.back : s.ply, nodes: [...kept, node, ...rest], at: kept.length + 1, best: { line: s.line } };
     node.after = isOver(node.move.after) ? finished(node.move.after) : { lines: [{ ...top, pv: top.pv.slice(1) }], depth: before.depth };
-    this.#explain(node, 0);
+    this.#explain(node, kept.length);
+    if (played) node.text = `This is what was played. ${node.text}`;
     this.#changed();
   }
 
   /** Rates and describes node `k` of the line from the evaluations either side of it. */
   #explain(node, k) {
-    const { line, evals, book } = this.#s;
+    const { line, game, evals, book } = this.#s;
     const { move, after } = node;
-    const [recent, before] = [this.#recent(k), k ? line.nodes[k - 1].after : evals[line.base]];
-    const known = lookUp(book, move.after);
-    node.rated = rateMove({ move, recent, before, after, inBook: Boolean(known) });
+    const evaluation = (i) => (i < 0 ? evals[line.base + i + 1] : line.nodes[i].after);
+    const [recent, before, prior] = [this.#recent(k), evaluation(k - 1), evaluation(k - 2)];
+    const known = !line.best && lookUp(book, move.after);
+    node.rated = rateMove({ move, recent, before, after, prior, inBook: Boolean(known), elo: eloOf(game, move.color) });
     node.text = comment({ move, recent, rated: node.rated, before, after, openingName: known?.name });
   }
 
@@ -428,7 +463,7 @@ export class Review {
       return;
     }
     if (this.#s !== s || s.retry !== retry) return;
-    const { rating } = rateMove({ move, recent: recentMoves(s.game.plies, i), before, after });
+    const { rating } = rateMove({ move, recent: recentMoves(s.game.plies, i), before, after, elo: eloOf(s.game, move.color) });
     if (SOUND.includes(rating)) {
       become('right');
       return;
@@ -479,6 +514,7 @@ export class Review {
       if (isOver(fen)) {
         this.#engine?.stop();
         if (node) this.#judge(node, finished(fen), true);
+        this.#drawEngine();
         return;
       }
       let drawn = 0;
@@ -551,6 +587,10 @@ export class Review {
       movable: Boolean(review) && (!retry || retry.phase === 'asking'),
       players: { w: { ...game.white, clock: clock('w') }, b: { ...game.black, clock: clock('b') } },
     });
+    const { best } = this.#ui;
+    const on = Boolean(this.#s.line?.best);
+    best.disabled = !on && !this.#decision().before;
+    best.setAttribute('aria-pressed', String(on));
     this.#drawCoach();
   }
 
@@ -622,14 +662,10 @@ export class Review {
     if (!ply) return { title: 'The game in brief', text: summary(game, review), actions: [button('Step through', () => this.#go(1), { class: 'quiet' })] };
 
     const i = ply - 1;
-    const { rating, best } = review.moves[i];
-    const move = game.plies[i];
+    const { rating } = review.moves[i];
     return {
-      title: headline(move.san, rating), rating, score: scoreOf(s.evals[ply]), text: comment(contextAt(game, review, i)),
-      actions: [
-        best.lan !== move.lan && rating !== 'book' && button(`Show ${best.san}`, () => this.#showBest(i), { class: 'quiet' }),
-        ERRORS.has(rating) && button('Retry', () => this.#retry(i), { class: 'quiet' }),
-      ],
+      title: headline(game.plies[i].san, rating), rating, score: scoreOf(s.evals[ply]), text: comment(contextAt(game, review, i)),
+      actions: [ERRORS.has(rating) && button('Retry', () => this.#retry(i), { class: 'quiet' })],
     };
   }
 
@@ -644,7 +680,7 @@ export class Review {
     return {
       title: phase === 'checking' ? `Checking ${move.san}…` : `Find a better move for ${SIDES[game.plies[index].color]}`,
       text: note ?? `The game went ${numbered(game.plies[index])}. Make your move on the board.`,
-      actions: [button('Show the answer', () => this.#showBest(index), { class: 'quiet' }), leave],
+      actions: [button('Show the answer', () => this.#toggleBest(), { class: 'quiet' }), leave],
     };
   }
 
@@ -668,6 +704,14 @@ export class Review {
     };
   }
 
+  /** The move that was better than the one just shown, where the coach names one. */
+  #better() {
+    const { line, retry, review, ply } = this.#s;
+    const rated = retry ? null : line ? line.nodes[line.at - 1].rated : review?.moves[ply - 1];
+    return IMPROVABLE.has(rated?.rating) ? [rated.best.lan] : [];
+  }
+
+  /** Draws the engine's lines, and the arrow on the board: the engine's next move while they are open, otherwise what was better. */
   #drawEngine() {
     const { tab, review, retry, live } = this.#s;
     const { engine: panel, pressed } = this.#ui;
@@ -676,7 +720,8 @@ export class Review {
     const known = evaluation?.lines.length ? evaluation.depth : 0;
     const shown = live && live.depth >= known ? live : evaluation;
     const lines = open && !retry ? shown?.lines.filter((l) => l.pv.length) ?? [] : []; // a retry must not give the answer away
-    this.#stage.point(lines.slice(0, 1).map(({ pv: [lan] }) => ({ from: lan.slice(0, 2), to: lan.slice(2, 4) })));
+    const arrows = open ? lines.slice(0, 1).map((l) => l.pv[0]) : this.#better();
+    this.#stage.point(arrows.map((lan) => ({ from: lan.slice(0, 2), to: lan.slice(2, 4) })));
     if (!open || pressed) return;
 
     const status = retry ? 'The engine’s lines are hidden while you look for the move.'

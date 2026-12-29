@@ -3,6 +3,7 @@
 // respect pins and checks rather than guessing from attack patterns alone.
 
 import { Chess } from '../lib/chessjs/chess.js';
+import { playLine } from './pgn.js';
 
 export const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -278,6 +279,30 @@ export function mateThreat(fenAfter) {
     return null;
   }
 }
+
+/** Plays a line until the captures die down. Returns the pieces taken *by* each side, with 'promotion' for a new piece. */
+export function settle(fen, lans, limit = 8) {
+  const moves = playLine(fen, lans.slice(0, limit + 4));
+  // Never stop halfway through an exchange.
+  let end = moves.length;
+  while (end > 1) {
+    const last = moves[end - 1];
+    const open = last.captured && exchange(readBoard(last.after), squareIndex(last.to), other(last.color)) > 0;
+    if (end <= limit && !open) break;
+    end--;
+  }
+  const taken = { w: [], b: [] };
+  for (const m of moves.slice(0, end)) {
+    if (m.captured) taken[m.color].push(m.captured);
+    if (m.promotion) taken[m.color].push('promotion');
+  }
+  return taken;
+}
+
+const total = (pieces) => pieces.reduce((sum, k) => sum + (k === 'promotion' ? 8 : VALUE[k]), 0);
+
+/** What `color` came out ahead by, in pawns, given the result of settle. */
+export const gained = (taken, color) => total(taken[color]) - total(taken[other(color)]);
 
 /** Material balance from White's side, in pawns. */
 export const material = (board) => board.reduce((sum, p) => sum + (p ? (colorOf(p) === 'w' ? 1 : -1) * VALUE[kind(p)] : 0), 0);

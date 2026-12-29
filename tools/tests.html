@@ -33,6 +33,8 @@ import { SAMPLES } from '../js/samples.js';
 import { formatScore, winChance } from '../js/score.js';
 import * as t from '../js/tactics.js';
 import { Board } from '../js/ui/board.js';
+import { Review } from '../js/ui/review.js';
+import { Stage } from '../js/ui/stage.js';
 
 const tests = [];
 let group = '';
@@ -86,6 +88,8 @@ describe('Scores', () => {
   test('winning chances', () => {
     same([winChance({ cp: 0 }), winChance({ mate: 3 }), winChance({ mate: -3 })], [0.5, 1, 0]);
     ok(Math.abs(winChance({ cp: 200 }) + winChance({ cp: -200 }) - 1) < 1e-9, 'both sides should add up to 1');
+    ok(winChance({ cp: 200 }, 600) < winChance({ cp: 200 }, 2000), 'a lead should mean less to beginners');
+    ok(winChance({ mate: 12 }, 600) < 1, 'a long mate is not yet won');
   });
 });
 
@@ -110,28 +114,86 @@ describe('Tactics', () => {
 });
 
 describe('Ratings and accuracy', () => {
-  // A quiet first move, given scores that lose a chosen share of the winning chances.
-  const lose = (share) => {
-    const [move] = playLine(START, ['a2a3']);
-    const cp = -Math.log(1 / (0.5 - share) - 1) / 0.00368208;
-    return rateMove({ move, before: { lines: [{ cp: 0, pv: ['e2e4'] }, { cp: 0, pv: ['d2d4'] }] }, after: { lines: [{ cp, pv: ['e7e5'] }] } }).rating;
+  const reply = (cp, ...pv) => ({ lines: [{ cp, pv }] });
+  /** Rates a move, given White's best line, the next best and the score after the move, in centipawns or as whole lines. */
+  const rated = (fen, lan, [best, next], after, more) => {
+    const [move] = playLine(fen, [lan]);
+    const lines = [best, next].map(([score, pv]) => ({ ...(typeof score === 'number' ? { cp: score } : score), pv: [pv] }));
+    return rateMove({ move, before: { lines }, after: typeof after === 'number' ? reply(after) : after, ...more });
   };
-  test('the published limits', () => same([0.01, 0.04, 0.07, 0.15, 0.3].map(lose), ['excellent', 'good', 'inaccuracy', 'mistake', 'blunder']));
+  /** The score, from White's side, that is `share` of the winning chances below level. */
+  const down = (share, elo) => {
+    let [low, high] = [-1000, 0];
+    while (high - low > 0.01) {
+      const middle = (low + high) / 2;
+      if (winChance({ cp: middle }, elo) < 0.5 - share) low = middle; else high = middle;
+    }
+    return low;
+  };
+  const QUIET = [[0, 'e2e4'], [0, 'd2d4']];
+  const quiet = (after, more) => rated(START, 'a2a3', QUIET, after, more).rating;
+
+  test('the published limits', () => {
+    for (const elo of [500, 1500, 2500]) {
+      same([0.01, 0.04, 0.07, 0.15].map((share) => quiet(down(share, elo), { elo })), ['excellent', 'good', 'inaccuracy', 'mistake']);
+    }
+  });
+  test('the same slip matters less to a beginner', () => same([500, 1200, 2200].map((elo) => quiet(-80, { elo })), ['good', 'inaccuracy', 'mistake']));
+  test('a blunder loses material or allows mate', () => {
+    const open = playLine(START, ['e2e4', 'e7e5', 'd1h5', 'b8c6'])[3].after;
+    const best = [[30, 'g1f3'], [20, 'b1c3']];
+    same(rated(open, 'h5f7', best, reply(-800, 'e8f7')).rating, 'blunder');
+    same(rated(open, 'h5h4', best, reply(-800, 'd7d6')).rating, 'mistake');
+    same(rated(open, 'h5h4', best, { lines: [{ mate: -3, pv: ['d8h4'] }] }).rating, 'blunder');
+  });
+  test('a chance the opponent gave is missed', () => {
+    const best = [[150, 'e2e4'], [140, 'd2d4']];
+    same(rated(START, 'a2a3', best, 0, { prior: reply(0, 'a7a6') }).rating, 'miss');
+    same(rated(START, 'a2a3', best, 0, { prior: reply(150, 'a7a6') }).rating, 'mistake');
+    same(rated(START, 'a2a3', [[{ mate: 4 }, 'e2e4'], [600, 'd2d4']], 300).rating, 'miss');
+  });
+  test('great moves stand alone, or turn the game', () => {
+    const rating = (...args) => rated(...args).rating;
+    same(rating(START, 'e2e4', [[100, 'e2e4'], [-100, 'd2d4']], 100), 'great');
+    same(rating(START, 'e2e4', [[100, 'e2e4'], [80, 'd2d4']], 100), 'best');
+    same(rating(START, 'e2e4', [[250, 'e2e4'], [240, 'd2d4']], 250, { prior: reply(0, 'a7a6') }), 'great');
+    same(rating('6k1/5ppp/8/8/8/8/8/R3R1K1 w - - 0 1', 'a1a8', [[{ mate: 1 }, 'a1a8'], [{ mate: 1 }, 'e1e8']], { over: true, mate: 0, winner: 'w' }), 'best');
+    same(rating(START, 'e2e4', [[{ mate: 5 }, 'd2d4'], [900, 'c2c4']], { lines: [{ mate: 8, pv: ['e7e5'] }] }, { elo: 400 }), 'excellent');
+    // A loose knight: worth a mention at first, but not from an experienced player.
+    const loose = ['4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1', 'd1d5', [[500, 'd1d5'], [100, 'd1d2']], 500];
+    same([800, 1800].map((elo) => rating(...loose, { elo })), ['great', 'best']);
+  });
+  test('a sacrifice is brilliant only while the game is open', () => {
+    const { before, lan } = parsePgn(SAMPLES[0].pgn).plies[18]; // Morphy's 10.Nxb5
+    const offer = (cp, next, elo) => rated(before, lan, [[cp, lan], [next, 'c4e2']], cp, { elo }).rating;
+    same([offer(300, 100, 1500), offer(500, 480, 1500), offer(500, 480, 700), offer(900, 880, 700)], ['brilliant', 'best', 'brilliant', 'best']);
+  });
   test('a move tried on the board is recognised as the engine’s choice', () => {
-    const [move] = playLine(START, ['e2e4']);
-    same(rateMove({ move, before: { lines: [{ cp: 30, pv: ['e2e4'] }, { cp: 25, pv: ['d2d4'] }] }, after: { lines: [{ cp: 10, pv: ['e7e5'] }] } }).rating, 'best');
+    same(rated(START, 'e2e4', [[30, 'e2e4'], [25, 'd2d4']], 10).rating, 'best');
   });
   test('accuracy falls as chances are lost', () => {
-    same(accuracy([0, 0, 0]), 100);
-    ok(accuracy([0.01, 0.02]) > accuracy([0.05, 0.1]), 'worse play should score lower');
-    ok(accuracy([...Array(20).fill(0.01), 0.6]) > 50, 'one disaster should not sink a good game');
+    const cost = (after) => rated(START, 'a2a3', QUIET, after).cost;
+    const best = rated(START, 'e2e4', QUIET, 0).cost;
+    same(accuracy([best, best]), 100);
+    ok(accuracy([best, cost(-20)]) > accuracy([best, cost(-150)]), 'worse play should score lower');
+    ok(accuracy([...Array(20).fill(best), cost(-900)]) > 85, 'one disaster should not sink a good game');
+    same([accuracy([100, 100]), accuracy([170])], [0, 0]);
   });
-  test('game rating weighs the play and the player’s own rating', () => {
-    const rate = (percent, rating, moves = 30) => gameRating({ headers: {}, white: { rating } }, { white: { accuracy: percent, counts: { best: moves } } }, 'white');
-    ok(rate(90, 1000) < rate(90, 2000), 'a higher rating should count for more');
+  test('moves without a choice do not count towards accuracy', () => {
+    same([accuracy([null, 20]), accuracy([null]), accuracy([])], [80, null, null]);
+    const [move] = playLine('k7/8/8/8/8/8/1r6/K7 w - - 0 1', ['a1b2']);
+    const only = rateMove({ move, before: { lines: [{ cp: 0, pv: ['a1b2'] }] }, after: { over: true, cp: 0 } });
+    same([only.rating, only.cost], ['forced', null]);
+  });
+  test('game rating weighs the play and both players’ ratings', () => {
+    const rate = (percent, own, other = own, moves = 30) => gameRating(
+      { headers: {}, white: { rating: own }, black: { rating: other } }, { white: { accuracy: percent, counts: { best: moves } } }, 'white');
+    ok(rate(80, 1000) < rate(80, 2000), 'a higher rating should count for more');
+    ok(rate(80, 1500, 1000) < rate(80, 1500, 2000), 'a stronger opponent should count for more');
     ok(rate(70, 1500) < rate(90, 1500), 'better play should count for more');
+    same([rate(80, null, 1800), rate(80, null)], [rate(80, 1800), rate(80, 1500)]);
     ok(rate(95, null) < 3000, 'one good game by a stranger should not look superhuman');
-    same(rate(100, 1500, 3), null);
+    same(rate(100, 1500, 1500, 3), null);
   });
 });
 
@@ -266,6 +328,73 @@ describe('Board', () => {
     press('g5');
     press('e7');
     same(played, []);
+  });
+});
+
+describe('Best move', () => {
+  const even = (...lans) => ({ depth: 20, lines: lans.map((pv, i) => ({ cp: 20 - 10 * i, pv: pv.split(' ') })) });
+  /** Opens a finished review of 1. e4 e5 2. Qh5 Nc6 3. Qxf7+ and returns what a visitor can see and do. */
+  const open = async (ply) => {
+    document.querySelector('link[media]').media = 'all';
+    const [root, sheet] = [document.createElement('div'), document.createElement('div')];
+    document.getElementById('board').replaceChildren(root, sheet);
+    let review;
+    const stage = new Stage(root, { onMove: (move) => review.play(move) });
+    review = new Review(sheet, stage);
+    const evals = [
+      even('d2d4 d7d5', 'e2e4 e7e5'), even('e7e5 g1f3', 'c7c5 g1f3'), even('g1f3 b8c6', 'f1c4 g8f6'), even('b8c6 f1c4', 'g8f6 h5e5'),
+      even('g1f3 g7g6', 'b1c3 g8f6'), { depth: 20, lines: [{ cp: -800, pv: ['e8f7', 'g1f3'] }] },
+    ];
+    await review.open({ id: 'test', game: parsePgn('1. e4 e5 2. Qh5 Nc6 3. Qxf7+'), level: 'quick', saved: { evals, accepted: {} } });
+    const find = (selector) => sheet.querySelector(selector);
+    if (ply) find(`[data-ply="${ply}"]`).click();
+    return {
+      review, title: () => find('.coach strong').textContent, press: () => find('.best-move').click(), arrows: () => root.querySelectorAll('.arrow').length,
+      button: (text) => [...sheet.querySelectorAll('button')].find((b) => b.textContent === text).click(),
+      on: () => find('.best-move').getAttribute('aria-pressed'), usable: () => !find('.best-move').disabled,
+    };
+  };
+  test('shows what was better, and puts the game back', async () => {
+    const { review, title, press, on, arrows } = await open(5);
+    same([title(), on(), arrows()], ['Qxf7+ is a blunder', 'false', 1]);
+    press();
+    same([title(), on(), arrows()], ['Nf3 is the best move', 'true', 0]);
+    press();
+    same([title(), on()], ['Qxf7+ is a blunder', 'false']);
+    review.close();
+  });
+  test('works for the first move, and for a move from the book', async () => {
+    const { review, title, press, button } = await open(0);
+    press();
+    same(title(), 'd4 is the best move');
+    press();
+    same(title(), 'The game in brief');
+    button('1.e4'.slice(2));
+    same(title(), 'e4 is a book move');
+    press();
+    same(title(), 'd4 is the best move');
+    button('Back to the game');
+    same(title(), 'e4 is a book move');
+    review.close();
+  });
+  test('answers a retry', async () => {
+    const { review, title, press, button } = await open(5);
+    button('Retry');
+    same(title(), 'Find a better move for White');
+    press();
+    same(title(), 'Nf3 is the best move');
+    press();
+    same(title(), 'Qxf7+ is a blunder');
+    review.close();
+  });
+  test('works for a move tried on the board', async () => {
+    const { review, title, press, on } = await open(4);
+    review.play(playLine(parsePgn('1. e4 e5 2. Qh5 Nc6').plies[3].after, ['h5h7'])[0]);
+    press();
+    same([title(), on()], ['Nf3 is the best move', 'true']);
+    press();
+    matches(title(), /Qxh7/);
+    review.close();
   });
 });
 

@@ -2,7 +2,7 @@
 // ratings, to show what a review looks like.
 
 const FROM = 17; // 9…b5
-const RATINGS = ['inaccuracy', 'brilliant', 'inaccuracy', 'best', 'best', 'great', 'excellent', 'best', 'excellent', 'great', 'good', 'best', 'excellent', 'brilliant', 'forced', 'best'];
+const RATINGS = ['inaccuracy', 'brilliant', 'inaccuracy', 'best', 'best', 'great', 'excellent', 'best', 'excellent', 'great', 'excellent', 'best', 'excellent', 'brilliant', 'forced', 'great'];
 const SCORES = [390, 400, 630, 680, 710, 720, 670, 720, 770, 740, 1200, 1200].map((cp) => ({ cp }))
   .concat([{ mate: 2 }, { mate: 1 }, { mate: 1 }, { over: true, winner: 'w', mate: 0 }]);
 const STEP = 1500;

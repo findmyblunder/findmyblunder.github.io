@@ -42,6 +42,11 @@ export function saveReview(entry, record) {
   storage.set(INDEX, stored ? index : []);
 }
 
+/** Corrects a review's accuracy in the list, in case an earlier version of the site worked it out. */
+export function relistReview(id, accuracy) {
+  storage.set(INDEX, listReviews().map((r) => (r.id === id ? { ...r, accuracy } : r)));
+}
+
 export function deleteReview(id) {
   remove([id]);
   storage.set(INDEX, listReviews().filter((r) => r.id !== id));

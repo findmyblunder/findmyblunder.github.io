@@ -1,5 +1,5 @@
 /* A tournament table: the board on a teal cloth, a white scoresheet beside it.
-   Cream and brown come from the pieces and always mean White and Black. */
+   White and black come from the pieces and always mean the two players. */
 
 :root {
   color-scheme: light dark;
@@ -13,8 +13,8 @@
   --rule: #d5dfdb;
   --accent: #ab4a2a;
   --accent-ink: #ffffff;
-  --white-side: #fff2d4;
-  --black-side: #4b2b21;
+  --white-side: #f8f7f6;
+  --black-side: #242424;
   --square-light: #dfe9e2;
   --square-dark: #6b9b93;
   --display: Gabarito, "Trebuchet MS", sans-serif;
@@ -30,7 +30,7 @@
     --rule: #304240;
     --accent: #e08a5f;
     --accent-ink: #1a1a1a;
-    --black-side: #7a4634;
+    --black-side: #595c5b;
   }
 }
 
@@ -116,14 +116,16 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 5
 .player { display: flex; align-items: center; gap: 8px; height: 46px; padding-left: 32px }
 .player .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
 .player .rating { color: var(--cloth-soft) }
-.side { flex: none; width: 14px; height: 14px; border: 2px solid #1a1a1a; border-radius: 4px }
+.side { flex: none; width: 14px; height: 14px; border: 2px solid #8b8783; border-radius: 4px }
 .side.w { background: var(--white-side) }
-.side.b { background: #bb5938 }
+.side.b { background: #242424 }
 .flip { position: absolute; top: 10px; right: 14px; min-width: 44px; padding: 10px }
 .flip:hover { background: rgb(255 255 255 / .12) }
 [data-view=home] .flip { display: none }
 .taken { display: flex; flex: none; align-items: center }
 .taken img { width: 20px; height: 20px; margin-right: -9px }
+/* Black's pieces need an edge to stand out from the cloth. */
+.taken .b { filter: drop-shadow(0 0 .7px #fff) drop-shadow(0 0 .7px #fff) }
 .taken .gap { margin-left: 7px }
 .taken b { margin-left: 14px; color: var(--cloth-soft); font-size: .85rem }
 .clock { margin-left: auto; padding: 2px 10px; border-radius: 6px; background: rgb(0 0 0 / .25); font-weight: 600; font-variant-numeric: tabular-nums }
@@ -149,7 +151,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 5
 .capture::after { inset: 4%; background: none; border: 5px solid rgb(26 26 26 / .28) }
 .coords span { position: absolute; font-size: clamp(9px, 1.6cqw, 12px); font-weight: 700; line-height: 1 }
 .coords .rank { left: .5%; padding-top: .7% }
-.coords .file { bottom: .7%; width: 12.5%; padding-right: .8%; text-align: right }
+.coords .file { bottom: 0; width: 12.5%; padding-right: .4%; text-align: right }
 .on-light { color: #3f6b64 }
 .on-dark { color: #0d2926 }
 .piece { transition: transform .2s ease-out }
@@ -250,9 +252,9 @@ input[type=file]:focus-visible + label, .field:has(input[type=file]:focus-visibl
 .black-share { fill: var(--black-side) }
 .white-share { fill: var(--white-side) }
 .edge { fill: none; stroke: #1a1a1a; stroke-opacity: .5; stroke-width: 1.5; stroke-linejoin: round }
-.even { stroke: #8f7d6c; stroke-opacity: .55 }
+.even { stroke: #8b8783; stroke-opacity: .55 }
 .cursor { stroke: var(--accent); stroke-width: 3 }
-.crosshair { stroke: #8f7d6c }
+.crosshair { stroke: #8b8783 }
 .dot { fill: var(--mark); stroke: #fff; stroke-width: 2 }
 .graph-tip { position: absolute; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px; background: var(--ink); color: var(--sheet); font-size: .9rem; white-space: nowrap; transform: translateX(-50%); pointer-events: none }
 .graph-tip .badge { width: 18px; height: 18px }
@@ -297,10 +299,20 @@ input[type=file]:focus-visible + label, .field:has(input[type=file]:focus-visibl
 .line button:hover { background: var(--sheet-soft) }
 .line [aria-current] { background: var(--ink); color: var(--sheet) }
 
-.controls { display: flex; flex: none; padding: 10px 12px; border-top: 1px solid var(--rule) }
-.controls button { min-width: 44px; padding: 8px }
-.controls button:not(.primary):hover { background: var(--sheet-soft) }
-.controls .moment { flex: 1; margin-left: 8px; padding: 4px 12px; line-height: 1.2 }
+.controls { container: controls / inline-size; display: flex; flex: none; padding: 10px 12px; border-top: 1px solid var(--rule) }
+.controls button { flex: none; min-width: 44px; padding: 8px }
+.controls button:not(.primary, :disabled):hover { background: var(--sheet-soft) }
+.controls .best-move { margin-left: 8px; padding-inline: 10px 14px; background: var(--sheet-soft) }
+.controls .best-move:hover:not(:disabled) { background: var(--rule) }
+.controls .best-move[aria-pressed=true] { background: #3f8f3a; color: #fff }
+.best-move[aria-pressed=true] .badge { --mark: #fff; --mark-ink: #3f8f3a }
+.controls .moment { flex: 1; margin-left: 8px; padding: 4px 6px; line-height: 1.2 }
+@container controls (max-width: 470px) { .controls [aria-label]:not(.best-move) { min-width: 36px; padding-inline: 6px } }
+@container controls (max-width: 420px) {
+  .controls .far { display: none }
+  .controls [aria-label]:not(.best-move) { min-width: 44px }
+}
+@container controls (max-width: 320px) { .best-move .extra { display: none } }
 
 /* ---------- Short windows: leave room for the list of moves ---------- */
 

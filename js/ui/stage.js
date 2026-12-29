@@ -2,7 +2,7 @@
 // evaluation bar.
 
 import { colorOf, kind, other, readBoard, VALUE } from '../tactics.js';
-import { formatScore, winChance } from '../score.js';
+import { barShare, formatScore } from '../score.js';
 import { Board } from './board.js';
 import { el, icon } from './dom.js';
 
@@ -63,15 +63,15 @@ export class Stage {
         el('span', { class: 'name' }, name),
         rating ? el('span', { class: 'rating' }, String(rating)) : '',
         el('span', { class: 'taken', 'aria-hidden': 'true' },
-          taken.map((k, i) => el('img', { src: `pieces/${other(color)}${k.toUpperCase()}.svg`, alt: '', class: i && taken[i - 1] !== k ? 'gap' : null })),
+          taken.map((k, i) => el('img', { src: `pieces/${other(color)}${k.toUpperCase()}.svg`, alt: '', class: `${other(color)}${i && taken[i - 1] !== k ? ' gap' : ''}` })),
           lead > 0 && el('b', {}, `+${lead}`)),
         clock != null ? el('span', { class: 'clock' }, clockText(clock)) : '');
     }
 
-    const chance = score ? winChance(score) : 0.5;
+    const share = score ? barShare(score) : 0.5;
     this.bar.classList.toggle('flipped', orientation === 'b');
-    this.bar.classList.toggle('black-ahead', chance < 0.5);
-    this.bar.style.setProperty('--white', `${(chance * 100).toFixed(1)}%`);
+    this.bar.classList.toggle('black-ahead', share < 0.5);
+    this.bar.style.setProperty('--white', `${(share * 100).toFixed(1)}%`);
     const text = score ? formatScore(score) : '';
     this.value.textContent = text.replace(/^[+−]/, '');
     this.bar.setAttribute('aria-label', text ? `Evaluation ${text}` : 'Evaluation not ready yet');

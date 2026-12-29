@@ -9,7 +9,7 @@ Chess.com, Lichess or a PGN and you get:
 - accuracy and an estimated game rating for both players
 - an evaluation graph and bar
 - a coach that explains each move in words
-- the engine's better move, played out on the board
+- the best move in any position, played out on the board at the press of a button
 - a chance to retry your mistakes, or try any other move against the live engine
 
 There is no server. Stockfish runs in the visitor's own browser, so the site is
@@ -50,32 +50,41 @@ there first.
 
 **Move ratings** follow the limits Chess.com
 [publishes](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-and-more).
-Each engine score becomes a winning chance, and a move is rated by how much of
-that chance it gives away:
+Each engine score becomes a winning chance, which depends on the player's rating:
+a pawn up means far less to a beginner than to a master. A move is then rated by
+how much of that chance it gives away:
 
-| Lost        | Rating     |
-| ----------- | ---------- |
-| up to 2%    | Excellent  |
-| up to 5%    | Good       |
-| up to 10%   | Inaccuracy |
-| up to 20%   | Mistake    |
-| more        | Blunder    |
+| Lost        | Rating                                                        |
+| ----------- | ------------------------------------------------------------- |
+| up to 2%    | Excellent                                                     |
+| up to 5%    | Good                                                          |
+| up to 10%   | Inaccuracy                                                    |
+| more        | Mistake                                                       |
+| over 20%    | Blunder, if it also loses material or allows mate             |
 
 Best, Brilliant, Great, Tricky, Miss, Book and Forced have rules of their own in
-`js/report.js`.
+`js/report.js`. Chess.com describes those only in words, so the exact limits were
+set by comparing with seven of its reviews that players have posted. In the six
+that show every count, 13% of moves ended up under a different rating, or 17% when
+the limits were set without the game in question.
 
-**Accuracy** comes from the same losses. Chess.com has not published its
-formula, so this one was fitted to the accuracy it shows for 318 performances by
-players rated 100 to 3,300. On 25 other games it was then 4.5 points off on
-average, and 10 or more points off one time in ten. It agreed with Chess.com on
-who had played more accurately in 24 of the 25.
+**Accuracy** is 100 less the average cost of a move. Chess.com has not published
+its formula, so this one was fitted to 834 of the scores it shows, for players
+rated 100 to 3,100. On 414 scores by other players it was then 2.7 points off on
+average, within 5 points 85% of the time, and more than 10 points off 1.4% of the
+time. It agreed with Chess.com on who had played more accurately in 93% of games.
 
-**Game rating** is a rough estimate. It compares the accuracy with what is
-typical at each rating, and leans on the player's real rating when it is known.
+**Game rating** is a rough estimate. It starts from the average of both players'
+ratings and compares the accuracy with what is typical at that level, which comes
+to about 120 points either side of the examples players have posted.
+
+**The evaluation bar and graph** use Chess.com's scale: even steps up to four
+pawns, then a sliver left for the losing side until there is a forced mate.
 
 The same game always gives the same review at the same depth. It will not match
-Chess.com move for move, because their engine settings are not public. Positions
-where someone went wrong are searched again for longer before the review is shown.
+Chess.com move for move, because they use another engine and a larger opening
+book. Positions where someone went wrong are searched again for longer before the
+review is shown.
 
 ## What is where
 
@@ -92,6 +101,8 @@ js/sources.js         Chess.com and Lichess import
 js/ui/                board, graph, import screen, review screen
 data/openings.json    opening names, made by tools/build-openings.html
 tools/tests.html      tests: run serve.py, then open /tools/tests.html
+pieces/               the chess pieces, drawn for this site in the style of
+                      printed diagrams
 fonts/                the two fonts, as Google Fonts serves them
 lib/                  Stockfish and chess.js, unmodified
 ```
@@ -103,7 +114,7 @@ lib/                  Stockfish and chess.js, unmodified
 | [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), lite single-threaded build | Stockfish and Stockfish.js contributors | GPLv3 (`lib/stockfish/Copying.txt`) |
 | [chess.js 1.4](https://github.com/jhlywa/chess.js) | Jeff Hlywa | BSD 2-Clause (`lib/chessjs/LICENSE`) |
 | [Chess openings](https://github.com/lichess-org/chess-openings) | Lichess contributors | CC0 |
-| [Chess pieces](https://rhosgfx.itch.io/) | RhosGFX | CC0 |
+| Chess pieces, drawn for this site | after Merida by Armando Hernandez Marroquin | GPLv2 or later, [as Lichess lists Merida](https://github.com/lichess-org/lila/blob/master/COPYING.md) |
 | [Figtree](https://github.com/erikdkennedy/figtree) | The Figtree Project Authors | OFL 1.1 (`fonts/Figtree-OFL.txt`) |
 | [Gabarito](https://github.com/naipefoundry/gabarito) | The Gabarito Project Authors | OFL 1.1 (`fonts/Gabarito-OFL.txt`) |
 
