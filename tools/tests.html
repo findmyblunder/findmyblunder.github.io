@@ -140,12 +140,15 @@ describe('Ratings and accuracy', () => {
     }
   });
   test('the same slip matters less to a beginner', () => same([500, 1200, 2200].map((elo) => quiet(-80, { elo })), ['good', 'inaccuracy', 'mistake']));
-  test('a blunder loses material or allows mate', () => {
+  test('a blunder loses more than a pawn, allows mate or throws the game away', () => {
     const open = playLine(START, ['e2e4', 'e7e5', 'd1h5', 'b8c6'])[3].after;
     const best = [[30, 'g1f3'], [20, 'b1c3']];
     same(rated(open, 'h5f7', best, reply(-800, 'e8f7')).rating, 'blunder');
     same(rated(open, 'h5h4', best, reply(-800, 'd7d6')).rating, 'mistake');
     same(rated(open, 'h5h4', best, { lines: [{ mate: -3, pv: ['d8h4'] }] }).rating, 'blunder');
+    same(rated(open, 'h5h4', [[600, 'g1f3'], [590, 'b1c3']], reply(-600, 'd7d6')).rating, 'blunder');
+    // Only a pawn goes, and that is not enough.
+    same(rated('4k3/8/8/1p6/8/8/PP6/4K3 w - - 0 1', 'a2a4', [[0, 'e1d2'], [-10, 'e1e2']], reply(-300, 'b5a4')).rating, 'mistake');
   });
   test('a chance the opponent gave is missed', () => {
     const best = [[150, 'e2e4'], [140, 'd2d4']];
@@ -177,6 +180,12 @@ describe('Ratings and accuracy', () => {
     same(rating('p', 'e4e6'), 'best');
     same(rating('p', 'c1c6', true), 'best');
   });
+  test('an offer is tricky only if taking it is wrong', () => {
+    // Legal's trap: the knight goes to e5 and leaves the queen to the bishop.
+    const trap = playLine(START, ['e2e4', 'e7e5', 'g1f3', 'd7d6', 'f1c4', 'c8g4', 'b1c3', 'g7g6']).at(-1).after;
+    const rating = (answer) => rated(trap, 'f3e5', [[150, 'd2d4'], [140, 'h2h3']], reply(100, answer)).rating;
+    same([rating('d6e5'), rating('g4d1')], ['tricky', 'inaccuracy']);
+  });
   test('a move tried on the board is recognised as the engine’s choice', () => {
     same(rated(START, 'e2e4', [[30, 'e2e4'], [25, 'd2d4']], 10).rating, 'best');
   });
@@ -188,11 +197,20 @@ describe('Ratings and accuracy', () => {
     ok(accuracy([...Array(20).fill(best), cost(-900)]) > 85, 'one disaster should not sink a good game');
     same([accuracy([100, 100]), accuracy([170])], [0, 0]);
   });
-  test('moves without a choice do not count towards accuracy', () => {
-    same([accuracy([null, 20]), accuracy([null]), accuracy([])], [80, null, null]);
+  test('accuracy cares about the lead up to five pawns, and about mate', () => {
+    const cost = (from, to) => rated(START, 'a2a3', [[from, 'e2e4'], [from, 'd2d4']], to).cost;
+    ok(cost(300, 100) > 5 * cost(1100, 900), 'two pawns matter less in a won game');
+    same(cost(100, 300), 0);
+    const mateIn = (n) => ({ lines: [{ mate: n, pv: ['e7e5'] }] });
+    ok(cost({ mate: 3 }, 1100) > cost({ mate: 3 }, mateIn(4)), 'losing the mate is worse than taking longer over it');
+    same(cost({ mate: 3 }, mateIn(2)), 0);
+    ok(cost({ mate: -9 }, mateIn(-2)) > cost({ mate: -9 }, mateIn(-8)), 'the loser should hold out');
+  });
+  test('the only legal move has a set price', () => {
     const [move] = playLine('k7/8/8/8/8/8/1r6/K7 w - - 0 1', ['a1b2']);
     const only = rateMove({ move, before: { lines: [{ cp: 0, pv: ['a1b2'] }] }, after: { over: true, cp: 0 } });
-    same([only.rating, only.cost], ['forced', null]);
+    same(only.rating, 'forced');
+    same([accuracy([only.cost]), accuracy([only.cost, 0]), accuracy([])], [54, 77, null]);
   });
   test('game rating weighs the play and both players’ ratings', () => {
     const rate = (percent, own, other = own, moves = 30) => gameRating(
@@ -237,6 +255,10 @@ describe('Openings', () => {
   test('names and book depth', async () => {
     const found = findOpening(await loadBook(), parsePgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 h5 4. h4'));
     same([found.name, found.eco, found.depth], ['Ruy Lopez', 'C60', 5]);
+  });
+  test('the main lines are book beyond the last named position', async () => {
+    const found = findOpening(await loadBook(), parsePgn('1. d4 d5 2. Bf4 Nf6 3. e3 c5 4. c3 Nc6 5. Nd2 e6 6. Ngf3 Bd6 7. h4'));
+    same([found.name, found.depth, found.names.length], ['Queen\'s Pawn Game: London System', 12, 12]);
   });
   test('a different move order reaches the same opening', async () => {
     const name = (pgn, book) => findOpening(book, parsePgn(pgn)).name;

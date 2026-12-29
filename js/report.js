@@ -35,18 +35,20 @@ const MISTAKE = 0.2;
 const CLEAR = 0.1; // how far a great move is ahead of the next best
 const ALIVE = 0.3; // below this a position is lost, and above 1 minus this it is won
 const SLIP = 0.07; // what the opponent has to give away before there is something to punish
-const WON_ANYWAY = 0.9; // with this much without it, a sacrifice is not brilliant
+const WON_ANYWAY = 0.85; // with this much without it, a sacrifice is not brilliant
 const FAR_AHEAD = 7; // nor is it with this many pawns, whatever the player's rating
 const SEES_CAPTURES = 1200; // from this rating on, winning a loose piece is nothing special
 const FEW = 4; // so few ways out of check that finding the right one is no feat
+const RUINOUS = 0.7; // losing this much is a blunder whatever the material
 
 /* ---------- Move ratings ---------- */
 
-/** What makes a move awkward to meet: an offer, a fork or a mate threat. */
-function challenge(move) {
+/** What makes a move awkward to meet, given the best `reply`: an offer that should not be taken, a fork or a mate threat. */
+function challenge(move, reply) {
   const before = t.readBoard(move.before);
   const after = t.readBoard(move.after);
-  if (t.sacrifice(before, move, after)) return 'sacrifice';
+  const offer = t.sacrifice(before, move, after);
+  if (offer && !reply?.startsWith(t.squareName(offer.sq), 2)) return 'sacrifice';
   if (t.fork(after, move)) return 'fork';
   if (t.mateThreat(move.after)) return 'mate';
   return null;
@@ -77,6 +79,7 @@ export function rateMove({ move, recent = [], before, after, prior = null, inBoo
   const chance = (score) => chanceFor(score, color, elo);
   const isTop = [top, second].some((line) => line?.pv[0] === move.lan && line.cp === top.cp && line.mate === top.mate);
   const result = isTop ? top : scoreOf(after);
+  const cost = !second ? NO_CHOICE : isTop ? 0 : costOf(top, scoreOf(after), color);
   const [best, played] = [chance(top), chance(result)];
   // A forced mate that is merely slower or quicker than another changes nothing.
   const settled = [color, enemy].some((side) => isMate(top, side) && isMate(result, side));
@@ -84,7 +87,6 @@ export function rateMove({ move, recent = [], before, after, prior = null, inBoo
   const boards = [t.readBoard(move.before), move, t.readBoard(move.after)];
   const matingOffer = isMate(result, color) ? t.sacrifice(...boards, true) : null;
   const offer = matingOffer ?? t.sacrifice(...boards);
-  const cost = second ? costOf(top, result, color, isTop || inBook) : null;
   const rate = (rating, more) => ({ rating, loss, cost, offer, best: name(top), second: name(second), ...more });
 
   if (!second) return rate('forced');
@@ -111,49 +113,63 @@ export function rateMove({ move, recent = [], before, after, prior = null, inBoo
   if (isMate(top, color) && Math.abs(top.mate) <= SOON && loss >= GOOD && !mated) return rate('miss');
 
   if (loss < INACCURACY) {
-    const kind = played >= 0.35 && !isObvious(move, recent, elo) ? challenge(move) : null;
+    const kind = played >= 0.35 && !isObvious(move, recent, elo) ? challenge(move, after.lines[0]?.pv[0]) : null;
     if (kind) {
       const [ideal] = playLine(move.before, [top.pv[0]]);
-      if (challenge(ideal) !== kind) return rate('tricky');
+      if (challenge(ideal, top.pv[1]) !== kind) return rate('tricky');
     }
     return rate(loss < GOOD ? 'good' : 'inaccuracy');
   }
 
-  // A blunder loses material or allows mate; anything else that bad is a mistake or a missed chance.
-  if (loss >= MISTAKE && (mated || losesMaterial(move, after))) return rate('blunder');
+  // A blunder allows mate, loses more than a pawn or throws most of the game away; anything else that bad is a mistake or a missed chance.
+  if (loss >= MISTAKE && (mated || loss >= RUINOUS || losesMaterial(move, after))) return rate('blunder');
   return rate(gift >= SLIP && gift >= loss / 2 ? 'miss' : 'mistake');
 }
 
-/** Whether the mover comes out at least a pawn down once the captures that follow are over. */
+/** Whether the mover comes out more than a pawn down once the captures that follow are over. */
 const losesMaterial = (move, after) => !after.over
-  && t.gained(t.settle(move.before, [move.lan, ...after.lines[0].pv]), move.color) <= -1;
+  && t.gained(t.settle(move.before, [move.lan, ...after.lines[0].pv]), move.color) < -1;
 
 /* ---------- Accuracy ---------- */
 
-// Fitted to 834 accuracy scores that Chess.com published for players rated 100 to 3,100.
-// On 414 scores by other players it was 2.7 points off on average, and within 5 points 85% of the time.
-const STRAYED = 7.8; // points off for a move the engine would not have played
-const WORST = 162; // points off for throwing everything away: over 100, so one such move weighs on several good ones
-const HALFWAY = 0.112; // the loss of winning chances that costs half as much
-const SHAPE = 1.71; // above 1, so small losses hardly count
+// Accuracy is 100 less the average cost of a move. All of this was fitted to accuracy scores that
+// Chess.com published for players rated 100 to 3,100; how close it comes is in README.md.
 
-/** Winning chances for accuracy, which uses the same curve for every player. */
-function evenChance(score, color) {
+// What it counts to be ahead, in pawns: little at first, then each pawn in full up to four and a half,
+// and hardly anything after that. The same for every player, unlike the winning chances above.
+const LEAD = [[0, 0], [0.5, 0.24], [4.5, 4.24], [7, 4.69], [20, 5.09]];
+const MATE = [[0, 6.21], [10, 5.31], [60, 5.18]]; // with a forced mate, by half-moves until it
+const HALFWAY = 1.26; // the loss that costs half as much as the worst
+const SHAPE = 1.15; // above 1, so small losses hardly count
+const WORST = 186; // over 100, so one move that throws everything away weighs on several good ones
+const NO_CHOICE = 46; // Chess.com takes this off for the only legal move, however good
+
+/** Looks up a value in a table of points, along straight lines between them. */
+function readOff(table, x) {
+  const i = table.findIndex(([at]) => at >= x);
+  if (i < 1) return table.at(i)[1]; // up to the first point or past the last
+  const [[x1, y1], [x2, y2]] = [table[i - 1], table[i]];
+  return y1 + ((x - x1) / (x2 - x1)) * (y2 - y1);
+}
+
+/** What a score counts for `color`. `turn` is to move, and `gone` half-moves of a forced mate have been played since. */
+function standing(score, color, turn, gone = 0) {
   const pawns = pawnsFor(score, color);
-  return 1 / (1 + Math.exp(-0.297 * Math.sign(pawns) * Math.abs(pawns) ** 1.25));
+  if (Number.isFinite(pawns)) return Math.sign(pawns) * readOff(LEAD, Math.abs(pawns));
+  const left = score.over ? 0 : 2 * Math.abs(score.mate) - Number(isMate(score, turn)) - gone;
+  return Math.sign(pawns) * readOff(MATE, left);
 }
 
-/** What a move takes off the accuracy score. */
-function costOf(top, result, color, expected) {
-  const lost = Math.max(0, evenChance(top, color) - evenChance(result, color));
-  return (expected ? 0 : STRAYED) + WORST * (1 - 0.5 ** ((lost / HALFWAY) ** SHAPE));
+/** What a move takes off the accuracy score: `top` is the engine's line before it and `result` the score after it. */
+function costOf(top, result, color) {
+  const lost = Math.max(0, standing(top, color, color, 1) - standing(result, color, t.other(color)));
+  return WORST * (1 - 0.5 ** ((lost / HALFWAY) ** SHAPE));
 }
 
-/** Accuracy from 0 to 100, given what each move cost. Moves without a choice have no cost and do not count. */
+/** Accuracy from 0 to 100, given what each move cost. */
 export function accuracy(costs) {
-  const counted = costs.filter((cost) => cost !== null);
-  if (!counted.length) return null;
-  return Math.max(0, 100 - counted.reduce((sum, cost) => sum + cost, 0) / counted.length);
+  if (!costs.length) return null;
+  return Math.max(0, 100 - costs.reduce((sum, cost) => sum + cost, 0) / costs.length);
 }
 
 /* ---------- The whole game ---------- */
@@ -208,7 +224,7 @@ export function reviewGame(game, evals, opening, accepted = {}) {
 
 /* ---------- Game rating ---------- */
 
-// Average Chess.com accuracy by player rating, measured over 9,411 public results
+// The accuracy of an ordinary game by player rating: the average of 9,411 public Chess.com results
 // from rated games. Single games scatter widely around it (about 13 points).
 const TYPICAL = [[100, 60], [500, 67], [1000, 72], [1500, 76], [2000, 79.5], [2500, 82.5], [3100, 86.5]];
 const BULLET_PENALTY = 4; // bullet games score this much lower at the same rating
@@ -219,13 +235,6 @@ const FEWEST = 8; // moves needed before judging anyone
 const PER_POINT = 26; // rating for every point of accuracy above what is typical
 const BONUS = 50;
 const LOWEST = 50; // accuracy below this tells no more
-
-/** The accuracy of an ordinary game between players rated `elo`. */
-function typicalAccuracy(elo) {
-  const i = Math.max(1, TYPICAL.findIndex(([rating]) => rating >= elo));
-  const [[r1, a1], [r2, a2]] = [TYPICAL[i - 1], TYPICAL[i]];
-  return a1 + ((elo - r1) / (r2 - r1)) * (a2 - a1);
-}
 
 const isBullet = (game) => {
   const [base, increment = 0] = (game.headers.TimeControl ?? '').split('+').map(Number);
@@ -241,6 +250,6 @@ export function gameRating(game, review, side) {
   const { accuracy, counts } = review[side];
   if (Object.values(counts).reduce((a, b) => a + b, 0) < FEWEST) return null;
   const level = Math.min(3100, Math.max(100, (eloOf(game, 'w') + eloOf(game, 'b')) / 2));
-  const above = Math.max(LOWEST, accuracy + (isBullet(game) ? BULLET_PENALTY : 0)) - typicalAccuracy(level);
+  const above = Math.max(LOWEST, accuracy + (isBullet(game) ? BULLET_PENALTY : 0)) - readOff(TYPICAL, level);
   return Math.round(Math.min(3200, Math.max(100, level + BONUS + PER_POINT * above)) / 50) * 50;
 }

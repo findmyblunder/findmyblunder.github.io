@@ -4,8 +4,9 @@
 <title>Build openings.json</title>
 <style>body { font: 16px/1.5 system-ui; margin: 2rem; max-width: 40rem }</style>
 <h1>Build openings.json</h1>
-<p>Turns the five lichess-org/chess-openings files in <code>tools/openings/</code> into <code>data/openings.json</code>.
-Only needed after updating those files.</p>
+<p>Turns the files in <code>tools/openings/</code> into <code>data/openings.json</code>: the five from
+lichess-org/chess-openings, which give openings their names, and <code>main-lines.txt</code>, which tells how they
+usually go on. Only needed after changing those files.</p>
 <p id="status">Working…</p>
 <script type="module">
 import { Chess } from '../lib/chessjs/chess.js';
@@ -15,20 +16,29 @@ import { Chess } from '../lib/chessjs/chess.js';
 const names = [];
 const positions = {};
 let lines = 0;
-for (const file of 'abcde') {
-  const rows = (await (await fetch(`openings/${file}.tsv`)).text()).trim().split('\n').slice(1);
-  for (const row of rows) {
-    const [eco, name, pgn] = row.split('\t');
-    const chess = new Chess();
-    let key;
-    for (const san of pgn.split(/\s+/).filter((t) => !/^\d+\.+$/.test(t))) {
-      chess.move(san);
-      key = chess.fen().split(' ').slice(0, 3).join(' ');
-      positions[key] ??= -1; // on the way to a named line, but unnamed itself
-    }
-    positions[key] = names.push(`${eco} ${name}`) - 1;
-    lines++;
+const read = async (file) => (await (await fetch(`openings/${file}`)).text()).trim().split('\n');
+
+/** Adds every position on the way through a line, unnamed unless it has a name already, and returns the last. */
+function addLine(moves) {
+  const chess = new Chess();
+  let key;
+  for (const san of moves.split(/\s+/).filter((t) => !/^\d+\.+$/.test(t))) {
+    chess.move(san);
+    key = chess.fen().split(' ').slice(0, 3).join(' ');
+    positions[key] ??= -1;
   }
+  lines++;
+  return key;
+}
+
+for (const file of 'abcde') {
+  for (const row of (await read(`${file}.tsv`)).slice(1)) {
+    const [eco, name, pgn] = row.split('\t');
+    positions[addLine(pgn)] = names.push(`${eco} ${name}`) - 1;
+  }
+}
+for (const row of await read('main-lines.txt')) {
+  if (row && !row.startsWith('#')) addLine(row);
 }
 window.openings = JSON.stringify({ names, positions });
 const link = Object.assign(document.createElement('a'), {

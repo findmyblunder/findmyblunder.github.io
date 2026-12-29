@@ -19,7 +19,7 @@ const MEANINGS = {
   tricky: 'Not the best, but it sets the opponent a real problem.',
   inaccuracy: 'Gives away 5 to 10% of the winning chances.',
   mistake: 'Gives away more than 10%.',
-  blunder: 'Gives away more than 20%, and loses material or allows mate.',
+  blunder: 'Gives away more than 20%, and loses more than a pawn or allows mate.',
   miss: 'Lets an opponent’s mistake or a quick mate go unpunished.',
 };
 const TABS = { ...Object.fromEntries(Object.entries(SITES).map(([k, v]) => [k, v.label])), pgn: 'PGN' };

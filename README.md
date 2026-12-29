@@ -61,19 +61,23 @@ how much of that chance it gives away:
 | up to 5%    | Good                                                          |
 | up to 10%   | Inaccuracy                                                    |
 | more        | Mistake                                                       |
-| over 20%    | Blunder, if it also loses material or allows mate             |
+| over 20%    | Blunder, if it also loses more than a pawn or allows mate     |
+| over 70%    | Blunder                                                       |
 
 Best, Brilliant, Great, Tricky, Miss, Book and Forced have rules of their own in
 `js/report.js`. Chess.com describes those only in words, so the exact limits were
 set by comparing with seven of its reviews that players have posted. In the six
-that show every count, 13% of moves ended up under a different rating, or 17% when
-the limits were set without the game in question.
+that show every count, 12% of moves ended up under a different rating, or 15% when
+the limits were set without the game in question. That is about as much as this
+site's own ratings change when the engine searches the same games another way.
 
-**Accuracy** is 100 less the average cost of a move. Chess.com has not published
-its formula, so this one was fitted to 834 of the scores it shows, for players
-rated 100 to 3,100. On 414 scores by other players it was then 2.7 points off on
-average, within 5 points 85% of the time, and more than 10 points off 1.4% of the
-time. It agreed with Chess.com on who had played more accurately in 93% of games.
+**Accuracy** is 100 less the average cost of a move. The cost grows with the pawns
+a move gives away, and they count for much less once either side is more than four
+and a half ahead. Chess.com has not published its formula, so this one was fitted
+to 1,248 of the scores it shows, for players rated 100 to 3,100. Tried on players
+left out of the fitting, it is 2.1 points off on average, within 5 points 92% of
+the time, and more than 10 points off 0.5% of the time. It agrees with Chess.com
+on who played more accurately in 95% of games.
 
 **Game rating** is a rough estimate. It starts from the average of both players'
 ratings and compares the accuracy with what is typical at that level, which comes
@@ -82,10 +86,14 @@ to about 120 points either side of the examples players have posted.
 **The evaluation bar and graph** use Chess.com's scale: even steps up to four
 pawns, then a sliver left for the losing side until there is a forced mate.
 
+**Book moves** are those that lead to a named opening or follow one of about 1,700
+main lines in `tools/openings/main-lines.txt`. To add a line, write its moves there
+and rebuild the book with `tools/build-openings.html`.
+
 The same game always gives the same review at the same depth. It will not match
-Chess.com move for move, because they use another engine and a larger opening
-book. Positions where someone went wrong are searched again for longer before the
-review is shown.
+Chess.com move for move, because they use another engine and another opening book.
+Positions where someone went wrong are searched again for longer before the review
+is shown.
 
 ## What is where
 
@@ -101,7 +109,7 @@ js/tactics.js         forks, pins, sacrifices and other board facts
 js/sources.js         Chess.com and Lichess import
 js/ui/                board, its colours and pieces, graph, import screen,
                       review screen
-data/openings.json    opening names, made by tools/build-openings.html
+data/openings.json    opening names and book moves, made by tools/build-openings.html
 tools/tests.html      tests: run serve.py, then open /tools/tests.html
 pieces/               the four sets of chess pieces
 fonts/                the two fonts, as Google Fonts serves them
