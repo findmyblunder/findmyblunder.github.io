@@ -22,6 +22,7 @@ const ICONS = {
   prev: 'M14.5 6l-6 6 6 6',
   next: 'M9.5 6l6 6-6 6',
   last: 'M7 6l6 6-6 6M17 6v12',
+  look: 'M12 3a9 9 0 0 0 0 18c1.6 0 2.2-1.1 1.8-2.3-.6-1.7.4-3.2 2.2-3.2H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM7.5 11.5v.01M10.5 7.5v.01M15.5 8v.01',
   flip: 'M8 4v15M8 19l-3.5-3.5M8 19l3.5-3.5M16 20V5M16 5l-3.5 3.5M16 5l3.5 3.5',
 };
 export const icon = (name) => el('svg:svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, el('svg:path', { d: ICONS[name] }));

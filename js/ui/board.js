@@ -5,9 +5,8 @@ import { Chess } from '../../lib/chessjs/chess.js';
 import { colorOf, kind, readBoard, squareIndex, squareName } from '../tactics.js';
 import { badge } from './badges.js';
 import { el } from './dom.js';
+import { pieceImage } from './look.js';
 
-const PIECES = new URL('../../pieces/', import.meta.url);
-const pieceUrl = (p) => new URL(`${colorOf(p)}${p.toUpperCase()}.svg`, PIECES).href;
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
 export class Board {
@@ -130,7 +129,7 @@ export class Board {
         source.sq = sq;
         kept.push(source);
       } else {
-        const node = el('div', { class: 'piece' }, el('img', { src: pieceUrl(char), alt: '', draggable: 'false' }));
+        const node = el('div', { class: 'piece' }, pieceImage(`${colorOf(char)}${char.toUpperCase()}`, { draggable: 'false' }));
         this.#layer.pieces.append(node);
         kept.push({ char, sq, node });
       }
@@ -310,7 +309,7 @@ export class Board {
       const order = ['q', 'n', 'r', 'b'].map((p) => options.find((m) => m.promotion === p));
       const picker = el('div', { class: `promotion${y === 0 ? '' : ' from-bottom'}`, style: { left: `${x * 12.5}%` } },
         order.map((m) => el('button', { type: 'button', 'aria-label': `Promote to ${NAMES[m.promotion]}`, onclick: () => choose(m) },
-          el('img', { src: pieceUrl(color === 'w' ? m.promotion.toUpperCase() : m.promotion), alt: '' }))));
+          pieceImage(`${color}${m.promotion.toUpperCase()}`))));
       const onKey = (e) => { if (e.key === 'Escape') this.#closePromotion(); };
       document.addEventListener('keydown', onKey);
       this.#root.append(picker);

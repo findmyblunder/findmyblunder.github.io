@@ -33,6 +33,7 @@ import { SAMPLES } from '../js/samples.js';
 import { formatScore, winChance } from '../js/score.js';
 import * as t from '../js/tactics.js';
 import { Board } from '../js/ui/board.js';
+import { BOARDS, lookPicker, pieceImage, SETS, setLook } from '../js/ui/look.js';
 import { Review } from '../js/ui/review.js';
 import { Stage } from '../js/ui/stage.js';
 
@@ -395,6 +396,40 @@ describe('Best move', () => {
     press();
     matches(title(), /Qxh7/);
     review.close();
+  });
+});
+
+describe('Board and pieces', () => {
+  test('a choice changes the board and every piece, and is kept', () => {
+    const before = localStorage.getItem('postmortem.look');
+    const holder = document.getElementById('board');
+    const [button, panel] = lookPicker();
+    const piece = pieceImage('bQ');
+    holder.replaceChildren(button, panel, piece);
+    try {
+      button.click();
+      same(panel.querySelectorAll('input').length, Object.keys(BOARDS).length + Object.keys(SETS).length);
+      panel.querySelector('[value=blue]').click();
+      panel.querySelector('[value=modern]').click();
+      matches(piece.src, /pieces\/modern\/bQ\.svg$/);
+      same(document.documentElement.style.getPropertyValue('--square-dark'), BOARDS.blue.dark);
+      same(JSON.parse(localStorage.getItem('postmortem.look')), { board: 'blue', pieces: 'modern' });
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      same(panel.hidden, true);
+    } finally {
+      setLook({ board: 'teal', pieces: 'classic', ...JSON.parse(before) });
+      if (before === null) localStorage.removeItem('postmortem.look');
+    }
+  });
+
+  test('every set has all twelve pieces', async () => {
+    for (const set of Object.keys(SETS)) {
+      for (const name of ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP']) {
+        const image = new Image();
+        image.src = `../pieces/${set}/${name}.svg`;
+        await image.decode();
+      }
+    }
   });
 });
 

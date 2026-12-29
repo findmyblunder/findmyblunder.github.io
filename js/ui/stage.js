@@ -5,6 +5,7 @@ import { colorOf, kind, other, readBoard, VALUE } from '../tactics.js';
 import { barShare, formatScore } from '../score.js';
 import { Board } from './board.js';
 import { el, icon } from './dom.js';
+import { lookPicker, pieceImage } from './look.js';
 
 const FULL_SET = { p: 8, n: 2, b: 2, r: 2, q: 1 };
 
@@ -33,7 +34,7 @@ export class Stage {
     const surface = el('div', {});
     this.board = new Board(surface, { onMove });
     root.append(this.strips.top, el('div', { class: 'board-row' }, this.bar, surface), this.strips.bottom,
-      el('button', { type: 'button', class: 'flip', 'aria-label': 'Flip the board', onclick: onFlip }, icon('flip')));
+      el('button', { type: 'button', class: 'flip', 'aria-label': 'Flip the board', onclick: onFlip }, icon('flip')), ...lookPicker());
   }
 
   /** On small screens the board scrolls away with the page. This brings it back. */
@@ -63,7 +64,7 @@ export class Stage {
         el('span', { class: 'name' }, name),
         rating ? el('span', { class: 'rating' }, String(rating)) : '',
         el('span', { class: 'taken', 'aria-hidden': 'true' },
-          taken.map((k, i) => el('img', { src: `pieces/${other(color)}${k.toUpperCase()}.svg`, alt: '', class: `${other(color)}${i && taken[i - 1] !== k ? ' gap' : ''}` })),
+          taken.map((k, i) => pieceImage(`${other(color)}${k.toUpperCase()}`, { class: `${other(color)}${i && taken[i - 1] !== k ? ' gap' : ''}` })),
           lead > 0 && el('b', {}, `+${lead}`)),
         clock != null ? el('span', { class: 'clock' }, clockText(clock)) : '');
     }

@@ -10,6 +10,7 @@ Chess.com, Lichess or a PGN and you get:
 - an evaluation graph and bar
 - a coach that explains each move in words
 - the best move in any position, played out on the board at the press of a button
+- a choice of board colours and piece sets
 - a chance to retry your mistakes, or try any other move against the live engine
 
 There is no server. Stockfish runs in the visitor's own browser, so the site is
@@ -98,11 +99,11 @@ js/report.js          move ratings, accuracy, game rating
 js/coach.js           explanations
 js/tactics.js         forks, pins, sacrifices and other board facts
 js/sources.js         Chess.com and Lichess import
-js/ui/                board, graph, import screen, review screen
+js/ui/                board, its colours and pieces, graph, import screen,
+                      review screen
 data/openings.json    opening names, made by tools/build-openings.html
 tools/tests.html      tests: run serve.py, then open /tools/tests.html
-pieces/               the chess pieces, drawn for this site in the style of
-                      printed diagrams
+pieces/               the four sets of chess pieces
 fonts/                the two fonts, as Google Fonts serves them
 lib/                  Stockfish and chess.js, unmodified
 ```
@@ -114,7 +115,8 @@ lib/                  Stockfish and chess.js, unmodified
 | [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), lite single-threaded build | Stockfish and Stockfish.js contributors | GPLv3 (`lib/stockfish/Copying.txt`) |
 | [chess.js 1.4](https://github.com/jhlywa/chess.js) | Jeff Hlywa | BSD 2-Clause (`lib/chessjs/LICENSE`) |
 | [Chess openings](https://github.com/lichess-org/chess-openings) | Lichess contributors | CC0 |
-| Chess pieces, drawn for this site | after Merida by Armando Hernandez Marroquin | GPLv2 or later, [as Lichess lists Merida](https://github.com/lichess-org/lila/blob/master/COPYING.md) |
+| Rounded pieces, recoloured | [RhosGFX](https://rhosgfx.itch.io/) | CC0 |
+| Classic and Wood pieces, drawn for this site | after Merida by Armando Hernandez Marroquin | GPLv2 or later, [as Lichess lists Merida](https://github.com/lichess-org/lila/blob/master/COPYING.md) |
 | [Figtree](https://github.com/erikdkennedy/figtree) | The Figtree Project Authors | OFL 1.1 (`fonts/Figtree-OFL.txt`) |
 | [Gabarito](https://github.com/naipefoundry/gabarito) | The Gabarito Project Authors | OFL 1.1 (`fonts/Gabarito-OFL.txt`) |
 
