@@ -5,6 +5,7 @@ import { Chess } from '../../lib/chessjs/chess.js';
 import { comment, contextAt, headline, inWords, purposes, summary } from '../coach.js';
 import { Engine } from '../engine.js';
 import { analyseGame, DEPTHS } from '../evaluate.js';
+import { count } from '../count.js';
 import { annotatedPgn } from '../export.js';
 import { fenAt, playLine, recentMoves } from '../pgn.js';
 import { findOpening, loadBook, lookUp } from '../openings.js';
@@ -177,6 +178,7 @@ export class Review {
 
   /** Hands over a link to this review: through the phone's own share menu, or by copying it. */
   async #share(control) {
+    count('share');
     const { game } = this.#s;
     const url = location.origin + location.pathname + shareHash(this.#s);
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {

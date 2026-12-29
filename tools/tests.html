@@ -25,6 +25,7 @@
 import { comment, contextAt, inWords, purposes, summary } from '../js/coach.js';
 import { Engine, EnginePool } from '../js/engine.js';
 import { analyseGame } from '../js/evaluate.js';
+import { countUrl } from '../js/count.js';
 import { annotatedPgn } from '../js/export.js';
 import { findOpening, loadBook } from '../js/openings.js';
 import { parsePgn, playLine, recentMoves, splitPgn } from '../js/pgn.js';
@@ -108,6 +109,19 @@ describe('Share links', () => {
       matches(errorOf(() => readShareHash(bad)), /^This review link is incomplete or damaged/);
     }
     same(readShareHash('#review-abc'), null);
+  });
+});
+
+describe('Visitor count', () => {
+  const parts = (...args) => { const url = new URL(countUrl(...args)); url.searchParams.delete('rnd'); return [url.origin + url.pathname, Object.fromEntries(url.searchParams)]; };
+  test('visits and actions are told apart', () => {
+    same(parts('abc', '/', 'https://www.reddit.com/r/chess?a=1&b=2'), ['https://abc.goatcounter.com/count', { p: '/', r: 'https://www.reddit.com/r/chess?a=1&b=2' }]);
+    same(parts('abc', 'share'), ['https://abc.goatcounter.com/count', { p: 'share', e: 'true' }]);
+  });
+  test('the security policy allows the counter exactly when it is on', async () => {
+    const code = (await (await fetch('../js/count.js')).text()).match(/^const CODE = '(.*?)'/m)[1];
+    const images = (await (await fetch('../index.html')).text()).match(/img-src ([^;]*)/)[1];
+    same(images, code ? `'self' https://${code}.goatcounter.com` : "'self'");
   });
 });
 

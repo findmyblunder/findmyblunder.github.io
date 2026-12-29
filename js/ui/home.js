@@ -1,5 +1,6 @@
 // The import screen: find a game by username, paste a PGN, or pick a classic.
 
+import { counting } from '../count.js';
 import { DEPTHS } from '../evaluate.js';
 import { parsePgn, readHeaders, splitPgn } from '../pgn.js';
 import { SAMPLES } from '../samples.js';
@@ -22,7 +23,7 @@ const MEANINGS = {
   blunder: 'Gives away more than 20%, and loses more than a pawn or allows mate.',
   miss: 'Lets an opponent’s mistake or a quick mate go unpunished.',
 };
-const SOURCE = 'https://github.com/Tpitma/postmortem';
+const SOURCE = 'https://github.com/findmyblunder/findmyblunder.github.io';
 const TABS = { ...Object.fromEntries(Object.entries(SITES).map(([k, v]) => [k, v.label])), pgn: 'PGN' };
 const dateText = (date) => date.toLocaleDateString(undefined, {
   day: 'numeric', month: 'short', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
@@ -66,9 +67,10 @@ export class Home {
         el('dl', { class: 'meanings' }, Object.entries(MEANINGS).map(([k, text]) => el('div', {},
           badge(k), el('dt', {}, RATINGS[k].label), el('dd', {}, text))))),
       el('section', { class: 'about' },
-        el('h2', {}, 'About Postmortem'),
-        el('p', {}, 'Postmortem is free and independent. It is not connected with Chess.com or Lichess, and its ratings and scores will not always match theirs.'),
-        el('p', {}, 'Your games are analysed on your own device, and reviews are kept only in this browser. A username you search for goes only to the site it belongs to. There are no accounts, cookies or trackers. The site is hosted by GitHub, which can see visitors’ IP addresses, as any host can.'),
+        el('h2', {}, 'About Find My Blunder'),
+        el('p', {}, 'Find My Blunder is free and independent. It is not connected with Chess.com or Lichess, and its ratings and scores will not always match theirs.'),
+        el('p', {}, 'Your games are analysed on your own device, and reviews are kept only in this browser. A username you search for goes only to the site it belongs to. There are no accounts, cookies or adverts. The site is hosted by GitHub, which can see visitors’ IP addresses, as any host can.'),
+        counting && el('p', {}, 'Visits are counted with ', link('https://www.goatcounter.com/help/privacy', 'GoatCounter'), ': how many people come, from which site and country, on what kind of device, and how often reviews and share links are used. It stores no IP addresses, and is never sent usernames or games.'),
         el('p', {}, 'A share link holds the game itself, players’ names included, so anyone you send it to can see them.'),
         el('p', {}, 'Found a mistake, or missing something? ', link(`${SOURCE}/issues/new`, 'Send feedback on GitHub'), ' (needs a free GitHub account). The ', link(SOURCE, 'source code'), ' is there too.')),
       el('footer', {},

@@ -1,3 +1,4 @@
+import { count } from './count.js';
 import { SAMPLES } from './samples.js';
 import { parsePgn } from './pgn.js';
 import { DEPTHS } from './evaluate.js';
@@ -23,6 +24,7 @@ let pending = null;
 const home = new Home(sheet, {
   onReview: (pick) => {
     pending = pick;
+    count('review');
     const target = `#review-${gameId(pick.game)}`;
     if (location.hash === target) route();
     else location.hash = target;
@@ -45,7 +47,7 @@ function showReview(options) {
   stopDemo?.();
   stopDemo = null;
   document.body.dataset.view = 'review';
-  document.title = `${options.game.white.name} – ${options.game.black.name} · Postmortem`;
+  document.title = `${options.game.white.name} – ${options.game.black.name} · Find My Blunder`;
   scrollTo(0, 0);
   review.open(options);
 }
@@ -81,6 +83,7 @@ function route() {
     const shared = readShareHash(location.hash);
     if (shared) {
       pending = shared;
+      count('open-share-link');
       history.replaceState(null, '', `#review-${gameId(shared.game)}`);
     }
   } catch (error) {
@@ -101,5 +104,6 @@ function route() {
   return showHome('That review is not saved in this browser. To send someone a review, use its Share button.');
 }
 
+count('/');
 addEventListener('hashchange', route);
 route();

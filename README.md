@@ -1,6 +1,6 @@
-# Postmortem
+# Find My Blunder
 
-**<https://tpitma.github.io/postmortem/>**
+**<https://findmyblunder.github.io/>**
 
 Free chess game review, with no account and no daily limit. Import a game from
 Chess.com, Lichess or a PGN and you get:
@@ -50,7 +50,11 @@ The review is worked out again on the device that opens it.
 
 Usernames and game links go only to the site they belong to, Chess.com or
 Lichess. Everything else the page needs, fonts included, comes from the site
-itself, and there are no cookies or trackers. The security policy at the top of
+itself, and there are no cookies.
+
+Visits can be counted with [GoatCounter](https://www.goatcounter.com/). It is off until
+`CODE` in `js/count.js` holds a site code and `img-src` in `index.html` allows its
+address. The security policy at the top of
 `index.html` holds the page to that, so a new outside service has to be added
 there first.
 
@@ -113,6 +117,7 @@ js/evaluate.js        runs it over a whole game
 js/report.js          move ratings, accuracy, game rating
 js/coach.js           explanations
 js/tactics.js         forks, pins, sacrifices and other board facts
+js/count.js           counts visits, when switched on
 js/share.js           links that hold a whole game
 js/sources.js         Chess.com and Lichess import
 js/ui/                board, its colours and pieces, graph, import screen,

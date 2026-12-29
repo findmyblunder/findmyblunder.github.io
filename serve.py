@@ -49,7 +49,7 @@ options = parser.parse_args()
 port = next(p for p in range(options.port, options.port + 100) if not taken(p))
 url = f"http://localhost:{port}"
 with ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=Path(__file__).parent)) as server:
-    print(f"Postmortem is running at {url}. Press Ctrl+C to stop.", flush=True)
+    print(f"Find My Blunder is running at {url}. Press Ctrl+C to stop.", flush=True)
     if not options.no_open:
         webbrowser.open(url)
     try:
