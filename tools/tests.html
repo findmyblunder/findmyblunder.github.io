@@ -169,6 +169,14 @@ describe('Ratings and accuracy', () => {
     const offer = (cp, next, elo) => rated(before, lan, [[cp, lan], [next, 'c4e2']], cp, { elo }).rating;
     same([offer(300, 100, 1500), offer(500, 480, 1500), offer(500, 480, 700), offer(900, 880, 700)], ['brilliant', 'best', 'brilliant', 'best']);
   });
+  test('a sacrifice that forces mate is brilliant even if other moves win', () => {
+    // A rook takes something a pawn guards, while a quiet queen move would mate just as fast.
+    const rating = (taken, lan, cp) => rated(`2kr1b1r/1p2p3/2${taken}2p2/p5p1/3PQ2p/q3P2P/5PPB/1RR3K1 w - - 0 1`, lan,
+      [[cp ? 900 : { mate: 3 }, 'c1c6'], [cp ? 880 : { mate: 3 }, 'e4e6']], cp ? 900 : { lines: [{ mate: 2, pv: ['c8d7'] }] }, { elo: 600 }).rating;
+    same(['p', 'n', 'b'].map((taken) => rating(taken, 'c1c6')), ['brilliant', 'brilliant', 'brilliant']);
+    same(rating('p', 'e4e6'), 'best');
+    same(rating('p', 'c1c6', true), 'best');
+  });
   test('a move tried on the board is recognised as the engine’s choice', () => {
     same(rated(START, 'e2e4', [[30, 'e2e4'], [25, 'd2d4']], 10).rating, 'best');
   });

@@ -81,7 +81,9 @@ export function rateMove({ move, recent = [], before, after, prior = null, inBoo
   // A forced mate that is merely slower or quicker than another changes nothing.
   const settled = [color, enemy].some((side) => isMate(top, side) && isMate(result, side));
   const loss = settled ? 0 : Math.max(0, best - played);
-  const offer = t.sacrifice(t.readBoard(move.before), move, t.readBoard(move.after));
+  const boards = [t.readBoard(move.before), move, t.readBoard(move.after)];
+  const matingOffer = isMate(result, color) ? t.sacrifice(...boards, true) : null;
+  const offer = matingOffer ?? t.sacrifice(...boards);
   const cost = second ? costOf(top, result, color, isTop || inBook) : null;
   const rate = (rating, more) => ({ rating, loss, cost, offer, best: name(top), second: name(second), ...more });
 
@@ -95,6 +97,8 @@ export function rateMove({ move, recent = [], before, after, prior = null, inBoo
   if (loss < EXCELLENT) {
     const other = isTop ? (second.pv[0] === move.lan ? top : second) : top;
     const without = chance(other);
+    // A sacrifice that forces mate counts even if something else would win as well.
+    if (matingOffer) return rate('brilliant');
     if (offer && played >= 0.5 && without < WON_ANYWAY && pawnsFor(other, color) < FAR_AHEAD) return rate('brilliant');
     if (isTop && played >= ALIVE && !(isMate(top, color) && isMate(other, color)) && !isObvious(move, recent, elo)) {
       if (best - without >= CLEAR) return rate('great', { alone: true });

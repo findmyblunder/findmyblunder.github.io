@@ -138,15 +138,16 @@ export const takesBack = (move, recent) => [recent.at(-1), recent.at(-3)].some((
 /**
  * The piece a move offers up, beyond what the move itself captured, or null.
  * Ignores trades, pieces that were lost anyway, and "offers" that simply win
- * the material straight back.
+ * the material straight back. When the move is `mating`, only the piece that
+ * moved counts, but giving up a little is enough: a rook for a knight, say.
  */
-export function sacrifice(before, move, after) {
+export function sacrifice(before, move, after, mating = false) {
   const me = move.color;
   const won = (move.captured ? VALUE[move.captured] : 0) + (move.promotion ? VALUE[move.promotion] - 1 : 0);
   const from = squareIndex(move.from);
   const to = squareIndex(move.to);
   for (const offer of hanging(after, me)) {
-    if (VALUE[kind(offer.piece)] < 3) continue;
+    if (VALUE[kind(offer.piece)] < 3 || (mating && offer.sq !== to)) continue;
     const home = offer.sq === to ? from : offer.sq;
     const wasLost = exchange(before, home, other(me)) > 0 && !hasSafeSquare(before, home);
     if (wasLost) continue;
@@ -155,7 +156,7 @@ export function sacrifice(before, move, after) {
     const elsewhere = Math.max(0, ...hanging(taken, other(me)).filter((h) => h.sq !== offer.sq).map((h) => h.gain));
     const net = Math.min(offer.gain, VALUE[kind(offer.piece)] - elsewhere) - won;
     const forPawns = !elsewhere && (!move.captured || move.captured === 'p');
-    if (net >= (forPawns ? 1 : 2)) return { ...offer, net };
+    if (net >= (forPawns || mating ? 1 : 2)) return { ...offer, net };
   }
   return null;
 }
